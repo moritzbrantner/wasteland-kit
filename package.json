@@ -1,0 +1,31 @@
+{
+  "name": "wasteland-kit",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Rust that runs, sand that drifts, shelters that stand on their own posts, wrecks that come apart and machines that work, in four wastelands",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "check": "tsc -p . && bun test",
+    "all": "asset-kit all",
+    "serve": "asset-kit serve"
+  },
+  "dependencies": {
+    "@moritzbrantner/asset-kit-core": "git+https://github.com/moritzbrantner/asset-kit-core.git#0d771f1b9fc0f39d2d09218d8b566baba3efcf62",
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.5.0",
+    "@types/three": "0.188.0",
+    "playwright": "^1.66.1",
+    "typescript": "7.1.2",
+    "meshoptimizer": "^1.3.0",
+    "sharp": "^0.35.6",
+    "watlas": "^1.0.1"
+  },
+  "sideEffects": false,
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/moritzbrantner/wasteland-kit.git"
+  }
+}
