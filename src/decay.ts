@@ -249,6 +249,7 @@ export class Look {
     if (role === "cloth") base.side = THREE.DoubleSide;
     // The photographs show old hand-painted plate. On pressed sheet that much relief looks like leather.
     if (role === "paint") base.normalScale.setScalar(0.3);
+    if (role === "concrete") base.normalScale.setScalar(0.45);
     return this.wear(base, responses[role], key, rest, role);
   }
   /** Weather a material from anywhere else. It keeps its own pictures. */

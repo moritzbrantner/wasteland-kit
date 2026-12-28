@@ -116,7 +116,7 @@ export class Shell {
     return Math.sqrt(best);
   }
   /** Radius of the corner between side and top at a place along the vehicle. */
-  private corner(x: number) { return this.plan.round * (1 + 0.6 * Math.abs(x > 0 ? x / this.front : x / this.rear) ** 8); }
+  private corner(x: number) { return this.plan.round * (1 - 0.35 * Math.abs(x > 0 ? x / this.front : x / this.rear) ** 8); }
   /** The way out of the body at a place on the line, without the kinks where two stretches meet. */
   private out(s: number): P2 {
     let x = 0, y = 0;

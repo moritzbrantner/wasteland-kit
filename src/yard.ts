@@ -15,6 +15,8 @@ export class Yard {
   constructor(readonly finish: Finisher, readonly style: Style) {}
 
   mesh(geometry: THREE.BufferGeometry, role: Role, tint?: Tint) {
+    // In the photographs wood grain runs along the first coordinate. In a part it runs along the longest side.
+    if (role === "timber") along(geometry);
     const mesh = new THREE.Mesh(paint(geometry, tint ?? (tinted.has(role) ? "#b9ad94" : "#ffffff")), this.finish(role));
     mesh.name = role;
     return mesh;
@@ -130,6 +132,16 @@ export class Yard {
     const geometry = new THREE.TubeGeometry(curve, steps, radius, sides, closed), { uv } = geometry.attributes, tile = span[role], round = Math.max(1, Math.round(Math.PI * 2 * radius / tile * 2));
     for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getY(i) * round, uv.getX(i) * length / tile);
     return this.mesh(geometry, role, tint);
+  }
+}
+function along(geometry: THREE.BufferGeometry) {
+  geometry.computeBoundingBox();
+  const { min, max } = geometry.boundingBox!, size = max.clone().sub(min), { position: p, uv, normal: n } = geometry.attributes, long = size.y >= size.x && size.y >= size.z ? 1 : size.x >= size.z ? 0 : 2;
+  if (!uv) return;
+  for (let i = 0; i < p.count; i++) {
+    // Where the long side runs along the second coordinate, turn the picture.
+    const major = Math.abs(n.getX(i)) > Math.abs(n.getZ(i)) && Math.abs(n.getX(i)) >= Math.abs(n.getY(i)) ? 0 : Math.abs(n.getY(i)) > Math.abs(n.getZ(i)) ? 1 : 2;
+    if (long === (major === 1 ? 2 : 1)) uv.setXY(i, uv.getY(i), uv.getX(i));
   }
 }
 let head: THREE.BufferGeometry | undefined;

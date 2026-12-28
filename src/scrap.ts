@@ -82,14 +82,15 @@ export function carPanel(yard: Yard, what: "door" | "bonnet", tint: Tint, seed =
   const plan = seed % 2 ? "saloon" : "pickup", key = `${yard.style.id}/${plan}`;
   let set = panels.get(key);
   if (!set) {
-    const car = buildWreck(yard, bodyPlan(plan), { seed: 5, strip: 1, dents: 7, paint: "#ffffff" }), flat = (id: string) => {
+    const car = buildWreck(yard, bodyPlan(plan), { seed: 5, strip: 1, dents: 7, paint: "#ffffff" }), flat = (id: string, upright = false) => {
       const o = car.loot.get(id)!, holder = group(o);
       // It lies with its outside up or down. Stand it so that the outside looks along +Z.
       holder.rotation.x = Math.PI / 2;
+      if (upright) holder.rotation.x = -Math.PI / 2;
       const out = group(holder), box = new THREE.Box3().setFromObject(out), m = box.getCenter(V(0, 0, 0));
       holder.position.sub(m);
       return { o: out, size: box.getSize(V(0, 0, 0)) };
-    }, door = flat("door-front-right"), bonnet = flat("bonnet");
+    }, door = flat("door-front-right", true), bonnet = flat("bonnet");
     panels.set(key, set = { door: door.o, bonnet: bonnet.o, doorSize: door.size, bonnetSize: bonnet.size });
   }
   const c = new THREE.Color(tint), copy = set[what].clone(true), size = what === "door" ? set.doorSize : set.bonnetSize;
