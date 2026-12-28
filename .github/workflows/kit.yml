@@ -7,4 +7,4 @@ concurrency: { group: "${{ github.workflow }}-${{ github.ref }}", cancel-in-prog
 permissions: { contents: write, pages: write, id-token: write }
 jobs:
   kit:
-    uses: moritzbrantner/asset-kit-core/.github/workflows/kit.yml@0d771f1b9fc0f39d2d09218d8b566baba3efcf62
+    uses: moritzbrantner/asset-kit-core/.github/workflows/kit.yml@750bf0f29f8f894c58f8640bd786de2fceefa7f2
