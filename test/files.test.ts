@@ -30,14 +30,20 @@ describe.if(built)("files of the kit", () => {
   });
 
   test("coarse levels keep the outline of the finest one", async () => {
-    for (const p of made.filter((_, i) => i % 5 === 0)) {
+    for (const p of made) {
       const views = await Promise.all(p.files.map(async (f) => ({ f, scene: (await read(f.path)).scene }))), full = shadows(views[0].scene, 48);
       for (const { f, scene } of views.slice(1)) {
         expect(f.distance!).toBeGreaterThan(0);
         const less = shadows(scene, 48, views[0].scene);
-        full.forEach((a, side) => { let same = 0, all = 0; a.forEach((v, i) => { const w = less[side][i]; if (v && w) same++; if (v || w) all++; }); if (same / all < 0.8) throw new Error(`${p.key} ${f.level}: only ${Math.round(same / all * 100)} percent of its outline is left`); });
+        // A cell counts as kept if the other outline fills it or one beside it. Edges fall into this cell or the next by chance.
+        full.forEach((a, side) => { const b = less[side], kept = near(a, b, 48), true_ = near(b, a, 48); if (Math.min(kept, true_) < 0.88) throw new Error(`${p.key} ${f.level}: ${Math.round(kept * 100)} percent of its outline is left, ${Math.round(true_ * 100)} percent was there before`); });
       }
     }
+  });
+
+  test("collision shapes are far simpler than what they stand for", () => {
+    for (const { key, collision } of made) if (typeof collision === "object" && "mesh" in collision) expect([key, collision.mesh.triangles.length < 6000]).toEqual([key, true]);
+    expect(Bun.file(join(root, "kit.json")).size).toBeLessThan(12e6);
   });
 
   test("a person still walks through the doors of the exported shapes", () => {
@@ -82,9 +88,20 @@ function solid(c: Collision): THREE.Triangle[] {
   return c.mesh.triangles.map(([i, j, k]) => new THREE.Triangle(v[i], v[j], v[k]));
 }
 /** What covers the ground, the front and the side, on a grid of n by n. */
+/** Share of the cells of `a` that `b` fills too, there or beside it. */
+function near(a: Uint8Array, b: Uint8Array, n: number) {
+  let all = 0, same = 0;
+  a.forEach((v, i) => {
+    if (!v) return;
+    all++;
+    const x = i % n, y = (i - x) / n;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (x + dx >= 0 && x + dx < n && y + dy >= 0 && y + dy < n && b[(y + dy) * n + x + dx]) { same++; return; }
+  });
+  return same / all;
+}
 function shadows(scene: THREE.Object3D, n: number, frame = scene) {
-  const box = new THREE.Box3().setFromObject(frame), size = box.getSize(new THREE.Vector3()), out = [[0, 1], [0, 2], [1, 2]].map(() => new Uint8Array(n * n)), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), p = new THREE.Vector3();
-  const step = Math.max(size.x, size.y, size.z) / n / 1.5;
+  const box = new THREE.Box3().setFromObject(frame), size = box.getSize(new THREE.Vector3()), cell = Math.max(size.x, size.y, size.z) / n * 1.0001, out = [[0, 1], [0, 2], [1, 2]].map(() => new Uint8Array(n * n)), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), p = new THREE.Vector3();
+  const step = cell / 1.5;
   scene.updateMatrixWorld(true);
   scene.traverse((o) => {
     const m = o as THREE.Mesh; if (!m.isMesh) return;
@@ -94,7 +111,7 @@ function shadows(scene: THREE.Object3D, n: number, frame = scene) {
       const k = Math.ceil(Math.max(a.distanceTo(b), b.distanceTo(c), c.distanceTo(a)) / step) || 1;
       for (let u = 0; u <= k; u++) for (let v = 0; v <= k - u; v++) {
         p.copy(a).multiplyScalar(1 - (u + v) / k).addScaledVector(b, u / k).addScaledVector(c, v / k).sub(box.min);
-        const q = [p.x / size.x, p.y / size.y, p.z / size.z].map((t) => Math.min(n - 1, Math.max(0, Math.floor(t * n))));
+        const q = p.toArray().map((t) => Math.min(n - 1, Math.max(0, Math.floor(t / cell))));
         out[0][q[0] + q[1] * n] = 1; out[1][q[0] + q[2] * n] = 1; out[2][q[1] + q[2] * n] = 1;
       }
     }

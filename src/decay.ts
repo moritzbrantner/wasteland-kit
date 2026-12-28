@@ -3,7 +3,7 @@
 // slope. `scripts/bake.ts` draws the same shader into the pictures of the published files.
 import * as THREE from "three";
 import { type Field, fieldTexture } from "./field.ts";
-import { type FinishBook, type Response, type Role, responses, roles, span, type Style } from "./styles.ts";
+import { type Bare, bare, type FinishBook, type Response, type Role, responses, roles, span, type Style } from "./styles.ts";
 
 export type Age = {
   /** 0 is new, 1 has stood there for a lifetime. */
@@ -251,10 +251,11 @@ export class Look {
     if (role === "glass") base = new THREE.MeshPhysicalMaterial({ color: "#1d2b2c", roughness: 0.12, metalness: 0, transparent: true, opacity: 0.55, side: THREE.DoubleSide });
     else if (role === "ice") base = new THREE.MeshPhysicalMaterial({ color: "#cfe4ee", roughness: 0.12, metalness: 0, transparent: true, opacity: 0.72 });
     else if (role === "lamp") base = new THREE.MeshStandardMaterial({ color: "#fff3df", roughness: 0.3, emissive: this.style.lamp, emissiveIntensity: 5 });
-    else base = (this.book?.get(this.style.use[role]) ?? plain()).clone();
+    else if (role === "ember") base = new THREE.MeshStandardMaterial({ color: "#1c0d08", roughness: 0.95, emissive: "#ff5210", emissiveIntensity: 1.5 });
+    else base = (this.book?.get(this.style.use[role as Exclude<Role, Bare>]) ?? plain()).clone();
     base.name = `${this.style.id} ${role}`;
     base.vertexColors = true;
-    if (role === "glass" || role === "ice" || role === "lamp") { this.skins.set(key, { material: base, uniforms: {}, role }); return base; }
+    if (bare.has(role)) { this.skins.set(key, { material: base, uniforms: {}, role }); return base; }
     if (role === "cloth") base.side = THREE.DoubleSide;
     // The photographs show old hand-painted plate. On pressed sheet that much relief looks like leather.
     if (role === "paint") base.normalScale.multiplyScalar(0.3);

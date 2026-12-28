@@ -26,7 +26,8 @@ A world after the collapse, built from what was left. Rust runs where the water 
 
 Download the archive of the [latest release](https://github.com/moritzbrantner/wasteland-kit/releases/latest). `kit.json` lists every piece with its levels of detail, bounds, collision, clips, licence and origin. Files are glTF 2.0 in metres with Y up. They need no extension. The textures are JPG files beside the models.
 
-- Each made piece is one material with colour, normal and occlusion-roughness-metal pictures. Glass, ice and lamps are plain materials beside it.
+- Each made piece is one material with colour, normal and occlusion-roughness-metal pictures. Glass, ice, lamps and embers are plain materials beside it.
+- Most pieces have three levels. The second serves from 14 metres and is off by at most 10 millimetres, the third from 40 metres and is off by at most 30. Each has its own smaller pictures. The skyline has two levels, the second from 220 metres. Collision shapes are off by at most four centimetres where they are a mesh.
 - **Wrecks** list their parts in `data.parts` with weight, place, state and what must come off first. The `loot-` pieces are the parts themselves.
 - **Buildings** list their doors, places for lamps and what they were built from. The collision of each is a mesh of its parts, so the inside can be walked. Gates carry the clip `open`.
 - **Machines** carry the clip `run`, which repeats without a jump. `data` holds ratios, stroke and power.
@@ -71,7 +72,7 @@ bunx asset-kit serve
 ## Limits
 
 - The files are baked at one age and one wind. To change the age while a game runs, use the code. It needs WebGL 2 or an engine to which you port the shader.
-- Baked pictures have 90 to 400 pixels a metre. That is right for a player who walks past. It is too coarse for a door handle that fills the screen.
+- Baked pictures of buildings and wrecks have 85 to 200 pixels a metre. That is right for a player who walks past. It is too coarse for a door handle that fills the screen.
 - Rust eats holes through sheet in the live shader only. In the files the sheet is whole.
 - Parts are rigid. A sheet does not bend when its post falls.
 - The pieces keep one shape for each seed in the list. For more variety call the systems with other seeds.

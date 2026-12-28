@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { toCreasedNormals } from "three/addons/utils/BufferGeometryUtils.js";
 import type { Look } from "./decay.ts";
 import { withEdges } from "./edges.ts";
-import { type Role, roles, span, type Style } from "./styles.ts";
+import { bare, type Role, roles, span, type Style } from "./styles.ts";
 
 export type Tint = THREE.ColorRepresentation;
 export type Finisher = (role: Role) => THREE.Material;
@@ -182,7 +182,7 @@ export function dress<T extends THREE.Object3D>(root: T, look: Look): T {
     const role = (mesh.material as THREE.Material).userData.role as Role | undefined, own = new THREE.Matrix4().multiplyMatrices(home, mesh.matrixWorld), rest = same(own, still) ? undefined : own;
     if (role === undefined) return;
     mesh.material = look.finish(role, rest);
-    if (role === "glass" || role === "lamp" || role === "ice") return;
+    if (bare.has(role)) return;
     let next = edged.get(mesh.geometry);
     if (!next) edged.set(mesh.geometry, next = withEdges(mesh.geometry));
     mesh.geometry = next;

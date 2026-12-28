@@ -8,7 +8,7 @@ import { surround } from "./surround.ts";
 
 const WIND = 205;
 const views: Record<string, { position: [number, number, number]; target: [number, number, number]; fov: number }> = {
-  pump: { position: [4.6, 2.3, 6.4], target: [-0.35, 1.7, 0], fov: 38 }, blades: { position: [5.6, 4.4, 7.4], target: [-0.2, 4.6, 0], fov: 46 }, drums: { position: [3.4, 3.4, 5], target: [0, 3.1, 0], fov: 42 }, still: { position: [2.4, 1.75, 2.9], target: [0.95, 1.02, 0], fov: 40 },
+  pump: { position: [4.6, 2.3, 6.4], target: [-0.35, 1.7, 0], fov: 38 }, blades: { position: [5.6, 4.4, 7.4], target: [-0.2, 4.6, 0], fov: 46 }, drums: { position: [3.4, 3.4, 5], target: [0, 3.1, 0], fov: 42 }, still: { position: [2.9, 1.9, 3.7], target: [0.75, 1.12, 0], fov: 40 },
 };
 export const machines: ShowScene = {
   id: "machines", title: "Made to work", group: "See it work", mood: "day", ground: "none", haze: 0.0055, duration: 24, start: 1.3, turnSky: 30,

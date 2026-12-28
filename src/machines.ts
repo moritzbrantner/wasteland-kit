@@ -185,7 +185,12 @@ export function still(yard: Yard, plan: StillPlan = {}): Machine & { set(heat: n
   root.name = "still";
   const stove = drum(yard, "#5d5650", { open: true }).object; stove.position.y = 0.44; root.add(stove);
   // The fire door, cut out and bent aside, with embers behind it.
-  root.add(yard.mesh(sheet(rect(-0.14, 0.1, 0.14, 0.36), (a, y) => V(Math.sin(a / 0.3) * 0.302, y, Math.cos(a / 0.3) * 0.302), { cell: 0.08, thick: 0.004, tile: 1 }), "lamp"));
+  root.add(yard.mesh(sheet(rect(-0.14, 0.1, 0.14, 0.36), (a, y) => V(Math.sin(a / 0.3) * 0.302, y, Math.cos(a / 0.3) * 0.302), { cell: 0.08, thick: 0.004, tile: 1 }), "iron", "#4a4340"));
+  // Coals lie deepest at the grate. A few higher ones are cold already.
+  for (let i = 0; i < 46; i++) {
+    const a = rnd.range(-0.41, 0.41), up = rnd() ** 1.7, coal = yard.box(rnd.range(0.03, 0.055), rnd.range(0.025, 0.04), 0.03, up > 0.62 && rnd() < 0.6 ? "iron" : "ember", [Math.sin(a) * 0.299, 0.115 + up * 0.15, Math.cos(a) * 0.299], undefined, 0.009);
+    coal.rotation.set(rnd.range(-0.5, 0.5), a + rnd.range(-0.4, 0.4), rnd.range(-0.8, 0.8)); root.add(coal);
+  }
   for (let i = -2; i <= 2; i++) root.add(yard.rod(V(Math.sin(i * 0.17) * 0.31, 0.09, Math.cos(i * 0.17) * 0.31), V(Math.sin(i * 0.17) * 0.31, 0.37, Math.cos(i * 0.17) * 0.31), 0.008, "steel", undefined, 6));
   root.add(yard.pipe([V(0, 0.7, -0.28), V(0, 0.75, -0.42), V(0, 1.0, -0.46), V(0, 2.1, -0.46)], 0.05, "steel"));
   // Keg, lid and the pipe that takes the steam.

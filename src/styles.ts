@@ -5,9 +5,12 @@ import * as THREE from "three";
 /** Every role with the plain colour a caller without photographs sees. Parts tint `paint`, `cloth` and `plastic` themselves. */
 export const roles = {
   paint: "#d8d8d8", zinc: "#a9acae", steel: "#8a857c", iron: "#3c3f41", chrome: "#c8c8c9", rubber: "#262524", timber: "#8a6a55", concrete: "#8e8c88",
-  cloth: "#d5d2ca", plastic: "#e0e0e0", leather: "#55231a", copper: "#b5653f", rope: "#6b5a3c", glass: "#2b3a3c", lamp: "#ffd9a0", ice: "#cfe4ee",
+  cloth: "#d5d2ca", plastic: "#e0e0e0", leather: "#55231a", copper: "#b5653f", rope: "#6b5a3c", glass: "#2b3a3c", lamp: "#ffd9a0", ice: "#cfe4ee", ember: "#ff5a14",
 } as const;
 export type Role = keyof typeof roles;
+/** Roles that take no weather and need no photograph: what is clear and what glows. */
+export type Bare = "glass" | "lamp" | "ice" | "ember";
+export const bare: ReadonlySet<Role> = new Set<Bare>(["glass", "lamp", "ice", "ember"]);
 
 /** How a material answers to the weather, each from 0 to 1. */
 export type Response = {
@@ -24,11 +27,11 @@ export const responses: Record<Role, Response> = {
   paint: { rusts: 1, bleaches: 1, stains: 1, thin: 1 }, zinc: { rusts: 0.85, bleaches: 0, stains: 1, thin: 1 }, steel: { rusts: 1.25, bleaches: 0, stains: 1, thin: 0 }, iron: { rusts: 0.9, bleaches: 0.2, stains: 0.8, thin: 0 },
   chrome: { rusts: 0.7, bleaches: 0, stains: 0.5, thin: 0 }, rubber: { rusts: 0, bleaches: 0.35, stains: 0.2, thin: 0 }, timber: { rusts: 0, bleaches: 0.7, stains: 0.7, thin: 0 }, concrete: { rusts: 0, bleaches: 0.15, stains: 0.9, thin: 0 },
   cloth: { rusts: 0, bleaches: 0.8, stains: 0.6, thin: 0 }, plastic: { rusts: 0, bleaches: 1, stains: 0.4, thin: 0 }, leather: { rusts: 0, bleaches: 0.8, stains: 0.3, thin: 0 }, copper: { rusts: 0, bleaches: 0, stains: 0.4, thin: 0 },
-  rope: { rusts: 0, bleaches: 0.6, stains: 0.4, thin: 0 }, glass: { rusts: 0, bleaches: 0, stains: 0.3, thin: 0 }, lamp: { rusts: 0, bleaches: 0, stains: 0, thin: 0 }, ice: { rusts: 0, bleaches: 0, stains: 0, thin: 0 },
+  rope: { rusts: 0, bleaches: 0.6, stains: 0.4, thin: 0 }, glass: { rusts: 0, bleaches: 0, stains: 0.3, thin: 0 }, lamp: { rusts: 0, bleaches: 0, stains: 0, thin: 0 }, ice: { rusts: 0, bleaches: 0, stains: 0, thin: 0 }, ember: { rusts: 0, bleaches: 0, stains: 0, thin: 0 },
 };
 /** Metres that one repeat of a finish covers. */
 export const span: Record<Role | "rust" | "grain" | "ground" | "bed", number> = {
-  paint: 1.6, zinc: 1.1, steel: 0.9, iron: 0.9, chrome: 0.8, rubber: 0.35, timber: 1.1, concrete: 1.6, cloth: 0.5, plastic: 0.9, leather: 0.6, copper: 0.7, rope: 0.12, glass: 1, lamp: 1, ice: 1,
+  paint: 1.6, zinc: 1.1, steel: 0.9, iron: 0.9, chrome: 0.8, rubber: 0.35, timber: 1.1, concrete: 1.6, cloth: 0.5, plastic: 0.9, leather: 0.6, copper: 0.7, rope: 0.12, glass: 1, lamp: 1, ice: 1, ember: 1,
   rust: 1.3, grain: 1.5, ground: 3.2, bed: 4.5,
 };
 
@@ -37,7 +40,7 @@ export type Style = {
   title: string;
   about: string;
   /** Role to finish, as named in the `finishes` piece. */
-  use: Record<Exclude<Role, "glass" | "lamp" | "ice">, string>;
+  use: Record<Exclude<Role, Bare>, string>;
   /** Paint colours that still turn up here, most common first. */
   paints: string[];
   cloths: string[];

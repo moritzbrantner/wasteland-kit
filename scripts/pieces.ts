@@ -1,6 +1,5 @@
 // The list of pieces that become files: which body, which building, which machine, in which wasteland, and how worn.
 // `bake.ts` draws each one. Everything here is made by the systems in `src/`.
-import { reduce } from "@moritzbrantner/asset-kit-core";
 import type { Collision } from "@moritzbrantner/asset-kit-core";
 import * as THREE from "three";
 import { type BodyPlan, bodies, bodyPlan } from "../src/body.ts";
@@ -16,6 +15,7 @@ import { highrise, poles, pylon } from "../src/skyline.ts";
 import { type Style, styles } from "../src/styles.ts";
 import { buildWreck, partsList, type WreckState } from "../src/wreck.ts";
 import { plainYard } from "../src/yard.ts";
+import { thin } from "./thin.ts";
 
 export type Made = { object: THREE.Object3D; moving?: string[]; clips?: THREE.AnimationClip[]; collision: Collision; data?: Record<string, unknown> };
 export type Entry = { key: string; title: string; family: string; style: Style; /** Edge of the pictures in pixels. */ size: number; /** Most triangles of the finest level. */ triangles: number; age: Partial<Age>; cell: number; make(): Made | Promise<Made> };
@@ -29,17 +29,30 @@ export function slices(object: THREE.Object3D, count: number, axis: 0 | 1 | 2 = 
   return { boxes: boxes.filter((b) => !b.isEmpty()).map((b) => { b.min.setComponent(axis, Math.max(b.min.getComponent(axis), low)); return { min: list(b.min), max: list(b.max) }; }) };
 }
 const whole = (object: THREE.Object3D): Collision => { const b = new THREE.Box3().setFromObject(object); return { boxes: [{ min: list(b.min), max: list(b.max) }] }; };
+/** Add the shape of a thing, off by at most four centimetres. That flattens the folds of a container and keeps its openings. */
+async function coarse(node: THREE.Object3D, vertices: number[][], triangles: number[][]) {
+  node.updateMatrixWorld(true);
+  const less = await thin(node, 0.04), v = new THREE.Vector3(), ids = new Map<string, number>();
+  less.updateMatrixWorld(true);
+  // The copy has lost its parent, so it is placed like the original.
+  const place = node.matrixWorld.clone().multiply(less.matrixWorld.clone().invert());
+  less.traverse((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    const { position } = mesh.geometry.attributes, own = place.clone().multiply(mesh.matrixWorld);
+    for (let i = 0; i < position.count; i += 3) {
+      const corners = [0, 1, 2].map((k) => { const at = list(v.fromBufferAttribute(position, i + k).applyMatrix4(own)), key = at.join(); let id = ids.get(key); if (id === undefined) { ids.set(key, id = vertices.length); vertices.push(at); } return id; });
+      if (new Set(corners).size === 3) triangles.push(corners);
+    }
+  });
+}
 /** Every part of a building as the box it is. Containers and stairs, which one walks into and up, keep their shape. */
 async function partsMesh(b: Building): Promise<Collision> {
   const vertices: number[][] = [], triangles: number[][] = [], corners = [[-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1], [-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]], faces = [[0, 2, 1], [0, 3, 2], [4, 5, 6], [4, 6, 7], [0, 1, 5], [0, 5, 4], [3, 7, 6], [3, 6, 2], [0, 4, 7], [0, 7, 3], [1, 2, 6], [1, 6, 5]];
   b.object.updateMatrixWorld(true);
   for (const p of b.parts) {
     if (p.kind === "container" || p.kind === "stairs") {
-      const less = await reduce(p.node, 0.12, 0.012), v = new THREE.Vector3();
-      less.updateMatrixWorld(true);
-      // The copy has lost its parent, so it is placed like the part.
-      const place = p.node.matrixWorld.clone().multiply(less.matrixWorld.clone().invert());
-      less.traverse((o) => { const m = o as THREE.Mesh; if (!m.isMesh) return; const first = vertices.length, { position } = m.geometry.attributes, index = m.geometry.index!; for (let i = 0; i < position.count; i++) vertices.push(list(v.fromBufferAttribute(position, i).applyMatrix4(m.matrixWorld).applyMatrix4(place))); for (let i = 0; i < index.count; i += 3) triangles.push([0, 1, 2].map((k) => first + index.getX(i + k))); });
+      await coarse(p.node, vertices, triangles);
       continue;
     }
     const first = vertices.length;
@@ -54,7 +67,7 @@ const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 
 // ---- wrecks ----
 const wreck = (s: Style, plan: BodyPlan, state: string, change: Partial<WreckState>, age: Partial<Age> = {}) => entries.push({
-  key: `${s.id}-${plan.id}-${state}`, title: `${s.title}: ${plan.title.toLowerCase()}, ${state}`, family: "Wrecks", style: s, size: plan.id === "coach" ? 2048 : 2048, triangles: plan.id === "coach" ? 40_000 : 30_000, cell: 0.05, age: { age: 0.66, grain: 0.5, ...age },
+  key: `${s.id}-${plan.id}-${state}`, title: `${s.title}: ${plan.title.toLowerCase()}, ${state}`, family: "Wrecks", style: s, size: 2048, triangles: plan.id === "coach" ? 32_000 : 25_000, cell: 0.05, age: { age: 0.66, grain: 0.5, ...age },
   make() {
     const w = buildWreck(plainYard(s), plan, change);
     return { object: w.object, collision: slices(w.object, 8), data: { forward: [1, 0, 0], height: round(w.height), ...partsList(w) } };
@@ -73,7 +86,7 @@ for (const [id, title] of [["door-front-right", "Car door"], ["bonnet", "Bonnet"
 
 // ---- buildings ----
 const building = (s: Style, kind: BuildingKind, seed: number, name: string = kind) => entries.push({
-  key: `${s.id}-${name}`, title: `${s.title}: ${{ hut: "hut", tower: "watchtower", wall: "wall", gate: "gate", house: "container house" }[kind]}${name === kind ? "" : ` ${name.split("-")[1]}`}`, family: "Buildings", style: s, size: 2048, triangles: kind === "hut" || kind === "tower" ? 45_000 : 32_000, cell: 0.06, age: { age: 0.62, grain: 0.5 },
+  key: `${s.id}-${name}`, title: `${s.title}: ${{ hut: "hut", tower: "watchtower", wall: "wall", gate: "gate", house: "container house" }[kind]}${name === kind ? "" : ` ${name.split("-")[1]}`}`, family: "Buildings", style: s, size: 2048, triangles: kind === "hut" || kind === "tower" ? 40_000 : 30_000, cell: 0.06, age: { age: 0.62, grain: 0.5 },
   async make() {
     const yard = plainYard(s), b: Building = kind === "gate" ? gate(yard, { seed }) : buildings[kind](yard, { seed });
     if (s.weather.frost && kind !== "wall" && kind !== "gate") icicles(yard, b, seed);
@@ -87,7 +100,7 @@ styles.forEach((s, i) => { for (const kind of ["hut", "tower", "gate", "house"] 
 
 // ---- machines ----
 const machine = (s: Style, name: string, title: string, seconds: number | undefined, make: () => Machine, static_: number) => entries.push({
-  key: `${s.id}-${name}`, title: `${s.title}: ${title}`, family: "Machines", style: s, size: 2048, triangles: 24_000, cell: 0.05, age: { age: 0.5, grain: 0.35 },
+  key: `${s.id}-${name}`, title: `${s.title}: ${title}`, family: "Machines", style: s, size: name === "pump" ? 2048 : 1024, triangles: 24_000, cell: 0.05, age: { age: 0.5, grain: 0.35 },
   make() { const m = make(); m.sample(0); return { object: m.object, moving: m.moving, clips: [record(m, "run", seconds)], collision: slices(m.object, static_, name.startsWith("rotor") ? 1 : 0), data: m.data }; },
 });
 for (const s of [dustbowl, ironfrost]) machine(s, "pump", "oil pump", undefined, () => pump(plainYard(s), { seed: 2, pace: 10 }), 8);
@@ -100,7 +113,7 @@ const scrap = (s: Style, name: string, title: string, make: () => Scrap, size = 
   key: `${s.id}-${name}`, title: `${s.title}: ${title}`, family: "Scrap", style: s, size, triangles: name === "container" ? 16_000 : 5000, cell: name === "container" ? 0.06 : 0.03, age: { age: 0.62, grain: 0.35 },
   async make() { const p = make(), o = new THREE.Group(); o.add(p.object); const b = new THREE.Box3().setFromObject(o); p.object.position.y -= b.min.y; o.updateMatrixWorld(true); const collision: Collision = name === "container" ? await shape(o) : whole(o); return { object: o, collision, data: { mass: round(p.mass, 1) } }; },
 });
-async function shape(o: THREE.Object3D): Promise<Collision> { const less = await reduce(o, 0.1, 0.01), vertices: number[][] = [], triangles: number[][] = [], v = new THREE.Vector3(); less.updateMatrixWorld(true); less.traverse((q) => { const m = q as THREE.Mesh; if (!m.isMesh) return; const first = vertices.length, { position } = m.geometry.attributes, index = m.geometry.index!; for (let i = 0; i < position.count; i++) vertices.push(list(v.fromBufferAttribute(position, i).applyMatrix4(m.matrixWorld))); for (let i = 0; i < index.count; i += 3) triangles.push([0, 1, 2].map((k) => first + index.getX(i + k))); }); return { mesh: { vertices, triangles } }; }
+const shape = async (o: THREE.Object3D): Promise<Collision> => { const vertices: number[][] = [], triangles: number[][] = []; await coarse(o, vertices, triangles); return { mesh: { vertices, triangles } }; };
 styles.forEach((s, i) => {
   const y = plainYard(s), box = (w: number, h: number) => rect(-w / 2, -h / 2, w / 2, h / 2);
   scrap(s, "sheet-zinc", "corrugated sheet", () => corrugated(y, box(0.86, 2.1), { seed: 4 + i, torn: 0.35, role: "zinc" })); scrap(s, "sheet-painted", "painted sheet", () => corrugated(y, box(0.9, 1.8), { seed: 9 + i, torn: 0.5, tint: s.paints[i % s.paints.length] }));

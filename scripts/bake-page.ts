@@ -11,6 +11,13 @@ const renderer = new THREE.WebGLRenderer({ antialias: false }), books = new Map<
 const bookOf = (id: string, url: string) => { let b = books.get(id); if (!b) books.set(id, b = new GLTFLoader().loadAsync(url).then(({ scene }) => { const book = readFinishes(scene); for (const m of book.values()) for (const t of [m.map, m.normalMap, m.roughnessMap]) if (t) t.anisotropy = 8; return book; })); return b; };
 const front = (text: string) => text.replaceAll("gl_FrontFacing", "true");
 
+/** A pass over the whole picture. */
+const sheet = (body: string) => { const m = new THREE.ShaderMaterial({ glslVersion: THREE.GLSL3, uniforms: { from: { value: null } }, depthTest: false, depthWrite: false, blending: THREE.NoBlending, vertexShader: "void main() { gl_Position = vec4( position.xy, 0.0, 1.0 ); }", fragmentShader: `uniform sampler2D from; out vec4 result; void main() { ivec2 at = ivec2( gl_FragCoord.xy ), size = textureSize( from, 0 ); vec4 sum = vec4( 0.0 ); ${body} }` }), mesh = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m), scene = new THREE.Scene(); mesh.frustumCulled = false; scene.add(mesh); return { scene, from: m.uniforms.from }; };
+/** Halve a drawing. Points that nothing was drawn on do not count. */
+const halve = sheet("for ( int i = 0; i < 4; i ++ ) { vec4 c = texelFetch( from, at * 2 + ivec2( i & 1, i >> 1 ), 0 ); if ( c.a > 0.5 ) sum += vec4( c.rgb, 1.0 ); } result = sum.a > 0.0 ? vec4( sum.rgb / sum.a, 1.0 ) : vec4( 0.0 );");
+/** Spread the colour one point over the seams, so that no filter reaches the gaps. */
+const spread = sheet("result = texelFetch( from, at, 0 ); if ( result.a < 0.5 ) { for ( int i = 0; i < 4; i ++ ) { ivec2 q = at + ( i < 2 ? ivec2( i * 2 - 1, 0 ) : ivec2( 0, i * 2 - 5 ) ); if ( any( lessThan( q, ivec2( 0 ) ) ) || any( greaterThanEqual( q, size ) ) ) continue; vec4 c = texelFetch( from, q, 0 ); if ( c.a > 0.5 ) sum += vec4( c.rgb, 1.0 ); } if ( sum.a > 0.0 ) result = vec4( sum.rgb / sum.a, 1.0 ); }");
+
 async function bake(key: string) {
   const job = await (await fetch(`/job/${key}.json`)).json() as Job, bytes = await (await fetch(`/job/${key}.bin`)).arrayBuffer(), scene = new THREE.Scene(), pass = { value: 0 }, field: Field = { ...job.field, min: new THREE.Vector3(...job.field.min), size: new THREE.Vector3(...job.field.size), data: new Uint8Array(0), solid: new Uint8Array(1), water: { fell: 0, left: 0, stood: 0 }, read: () => ({ stain: 0, stand: 0, sun: 0, sky: 0 }) };
   const drawn = new Map<Role, THREE.MeshStandardMaterial>();
@@ -41,16 +48,23 @@ async function bake(key: string) {
     const mesh = new THREE.Mesh(g, material); mesh.frustumCulled = false; scene.add(mesh);
   }
   scene.add(new THREE.DirectionalLight());
-  const wide = job.size * 2, target = new THREE.WebGLRenderTarget(wide, wide, { depthBuffer: false, generateMipmaps: false }), pixels = new Uint8Array(wide * wide * 4);
+  const make = (wide: number) => new THREE.WebGLRenderTarget(wide, wide, { depthBuffer: false, generateMipmaps: false, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }), target = make(job.size * 2), pixels = new Uint8Array(job.size ** 2 * 4);
+  let near = make(job.size), next = make(job.size), filled = 0;
   renderer.setClearColor(0, 0);
   for (const i of [0, 1, 2]) {
     pass.value = i;
     renderer.setRenderTarget(target); renderer.clear(); renderer.render(scene, camera);
-    renderer.readRenderTargetPixels(target, 0, 0, wide, wide, pixels);
+    const run = (what: typeof halve, from: THREE.WebGLRenderTarget, to: THREE.WebGLRenderTarget) => { what.from.value = from.texture; renderer.setRenderTarget(to); renderer.clear(); renderer.render(what.scene, camera); };
+    run(halve, target, near);
+    if (!i) { renderer.readRenderTargetPixels(near, 0, 0, job.size, job.size, pixels); for (let k = 3; k < pixels.length; k += 4) if (pixels[k]) filled++; }
+    for (let ring = 0; ring < 12; ring++) { run(spread, near, next); [near, next] = [next, near]; }
+    renderer.readRenderTargetPixels(near, 0, 0, job.size, job.size, pixels);
     const answer = await fetch(`/out/${key}/${i}`, { method: "POST", body: pixels });
     if (!answer.ok) throw new Error(await answer.text());
   }
-  target.dispose(); look.dispose();
+  target.dispose(); near.dispose(); next.dispose(); look.dispose(); renderer.setRenderTarget(null);
   for (const o of scene.children) (o as THREE.Mesh).geometry?.dispose();
+  scene.clear();
+  return filled / job.size ** 2;
 }
 Object.assign(window, { bake, ready: true });
