@@ -90,6 +90,26 @@ export function drift(options: DriftOptions): Drift {
     slide(3);
   }
   slide(200);
+  soften(10);
+  const skin = cover();
+  /** Wind rounds what slides leave sharp. Only grain moves, from high to low, so slopes get gentler and none is lost. */
+  function soften(turns: number) {
+    for (let t = 0; t < turns; t++) for (let c = 0; c < N; c++) for (const e of [c % nx + 1 < nx ? c + 1 : -1, c + nx < N ? c + nx : -1]) {
+      if (e < 0 || blocked(c) || blocked(e)) continue;
+      const d = (top(c) - top(e)) * 0.18, from = d > 0 ? c : e, move = Math.min(Math.abs(d), sand[from] * 0.5);
+      sand[from] -= move; sand[from === c ? e : c] += move;
+    }
+  }
+  /** Depth to draw. Inside a wall the surface runs on for a few cells, so that it meets the wall and does not dive before it. */
+  function cover() {
+    const out = Float32Array.from(sand), known = Uint8Array.from({ length: N }, (_, c) => blocked(c) ? 0 : 1);
+    for (const keep of [1, 0.6, 0.25]) {
+      const next: [number, number][] = [];
+      for (let c = 0; c < N; c++) { if (known[c]) continue; let sum = 0, n = 0; const i = c % nx, k = (c / nx) | 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const x = i + a, z = k + b, e = x + z * nx; if (x < 0 || z < 0 || x >= nx || z >= nz || !known[e]) continue; sum += out[e]; n++; } if (n) next.push([c, sum / n * keep]); }
+      for (const [c, v] of next) { out[c] = v; known[c] = 1; }
+    }
+    return out;
+  }
   function slide(turns: number) {
     for (let t = 0; t < turns; t++) {
       let most = 0;
@@ -112,5 +132,5 @@ export function drift(options: DriftOptions): Drift {
     const u = clamp((x - x0) / cell - 0.5, 0, nx - 1.001), v = clamp((z - z0) / cell - 0.5, 0, nz - 1.001), i = Math.floor(u), k = Math.floor(v), f = u - i, g = v - k, c = i + k * nx;
     return (list(c) * (1 - f) + list(c + 1) * f) * (1 - g) + (list(c + nx) * (1 - f) + list(c + nx + 1) * f) * g;
   };
-  return { nx, nz, cell, x0, z0, sand, ground, wall, budget: { before, in: came, out: gone }, height: at(top), depth: at((c) => sand[c]) };
+  return { nx, nz, cell, x0, z0, sand, ground, wall, budget: { before, in: came, out: gone }, height: at((c) => ground[c] + skin[c]), depth: at((c) => skin[c]) };
 }

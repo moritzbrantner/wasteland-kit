@@ -6,12 +6,12 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "check": "tsc -p . && bun test",
+    "check": "tsc -p . && asset-kit build && bun test --parallel",
     "all": "asset-kit all",
     "serve": "asset-kit serve"
   },
   "dependencies": {
-    "@moritzbrantner/asset-kit-core": "git+https://github.com/moritzbrantner/asset-kit-core.git#0d771f1b9fc0f39d2d09218d8b566baba3efcf62",
+    "@moritzbrantner/asset-kit-core": "git+https://github.com/moritzbrantner/asset-kit-core.git#48b0bb19345ce53a04c4d96e907b3b18a262c9ee",
     "three": "0.188.0"
   },
   "devDependencies": {
@@ -27,5 +27,30 @@
   "repository": {
     "type": "git",
     "url": "git+https://github.com/moritzbrantner/wasteland-kit.git"
-  }
+  },
+  "exports": {
+    "./body": "./src/body.ts",
+    "./build": "./src/build.ts",
+    "./crew": "./src/crew.ts",
+    "./decay": "./src/decay.ts",
+    "./drift": "./src/drift.ts",
+    "./edges": "./src/edges.ts",
+    "./field": "./src/field.ts",
+    "./hold": "./src/hold.ts",
+    "./ice": "./src/ice.ts",
+    "./land": "./src/land.ts",
+    "./machines": "./src/machines.ts",
+    "./noise": "./src/noise.ts",
+    "./scrap": "./src/scrap.ts",
+    "./sheet": "./src/sheet.ts",
+    "./skyline": "./src/skyline.ts",
+    "./styles": "./src/styles.ts",
+    "./wheel": "./src/wheel.ts",
+    "./wreck": "./src/wreck.ts",
+    "./yard": "./src/yard.ts"
+  },
+  "files": [
+    "src",
+    "LICENSE"
+  ]
 }

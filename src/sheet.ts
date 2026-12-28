@@ -119,7 +119,7 @@ export function carry(section: P2[], path: THREE.Vector3[], up: THREE.Vector3 | 
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.Float32BufferAttribute(position, 3));
   geometry.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
-  if (area(section) > 0) for (let i = 0; i < position.length / 9 - (closed ? 0 : 0); i++) flipFace(geometry, i);
+  if (area(section) < 0) for (let i = 0; i < position.length / 9; i++) flipFace(geometry, i);
   geometry.computeVertexNormals();
   return geometry;
 }
@@ -147,6 +147,8 @@ export function bend(root: THREE.Object3D, shape: Bend) {
       const next = dt.cross(db);
       if (next.lengthSq() > 1e-16) { next.normalize().applyMatrix3(back).normalize(); normal.setXYZ(i, next.x, next.y, next.z); }
     }
+    // The copy still knows the size it had before.
+    geometry.boundingBox = geometry.boundingSphere = null;
     mesh.geometry = geometry;
   });
   return root;

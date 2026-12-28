@@ -11,11 +11,13 @@ import { styles } from "../src/styles.ts";
 import { props } from "./props.ts";
 
 const out = resolve(process.argv[2] ?? ".kit/wasteland-parts.tar"), finishes = resolve(".kit/finishes"), index = await Bun.file(join(finishes, "finishes.json")).json() as { name: string; photograph: string; from: string }[];
+/** A picture of the kit, at most `edge` pixels wide. A normal map keeps its full colour, because its colour is a direction. */
+const jpg = async (from: string | Uint8Array, normal: boolean, edge = 1024) => new Uint8Array(await sharp(from).resize(edge, edge, { fit: "inside", withoutEnlargement: true }).jpeg({ mozjpeg: !normal, quality: 72, chromaSubsampling: normal ? "4:4:4" : "4:2:0" }).toBuffer());
 const texture = async (slug: string, kind: string) => {
   const map = new THREE.Texture();
   map.name = `${slug}-${kind}`; map.wrapS = map.wrapT = THREE.RepeatWrapping;
   if (kind === "color") map.colorSpace = THREE.SRGBColorSpace;
-  map.userData.image = { bytes: new Uint8Array(await Bun.file(join(finishes, `${slug}-${kind}.jpg`)).arrayBuffer()), mimeType: "image/jpeg" };
+  map.userData.image = { bytes: await jpg(join(finishes, `${slug}-${kind}.jpg`), kind === "normal", kind === "orm" ? 512 : 1024), mimeType: "image/jpeg" };
   return map;
 };
 const made = new Map<string, Promise<THREE.MeshStandardMaterial>>();
@@ -28,7 +30,7 @@ const pieces: MadePiece[] = [];
 for (const style of styles) {
   const book = new THREE.Group(), names = [...new Set([...Object.values(style.use), "rust", style.grain.finish, style.bed, ...(style.id === "dustbowl" ? ["ripples", "gravel"] : [])])];
   book.name = `finishes-${style.id}`;
-  for (const [i, name] of names.entries()) { const swatch = new THREE.Mesh(new THREE.SphereGeometry(0.4, 32, 20), await finish(name)); swatch.name = name; swatch.position.set((i % 6) - 2.5, 0.45 + Math.floor(i / 6), 0); book.add(swatch); }
+  for (const [i, name] of names.entries()) { const swatch = new THREE.Mesh(new THREE.SphereGeometry(0.4, 24, 14), await finish(name)); swatch.name = name; swatch.position.set((i % 6) - 2.5, 0.45 + Math.floor(i / 6), 0); book.add(swatch); }
   const photographs = Object.fromEntries(index.filter((f) => names.includes(f.name)).map((f) => [f.name, `${f.from}: ${f.photograph}`]));
   pieces.push({ key: book.name, title: `${style.title} finishes`, family: "Finishes", model: book, separate: true, collision: "none", license: "CC0-1.0", credit: "Photographs by ambientCG and Poly Haven", data: { use: style.use, photographs } });
 }
@@ -38,6 +40,8 @@ for (const { id, key, title } of props) {
   const { scene } = await readGlb(new Uint8Array(await Bun.file(`.kit/props/${id}.glb`).arrayBuffer())), { authors } = await Bun.file(`.kit/props/${id}.json`).json() as { authors: string[] };
   const pick = only[id];
   if (pick) { const drop: THREE.Object3D[] = []; scene.traverse((o) => { if ((o as THREE.Mesh).isMesh && !pick.test(o.name) && !pick.test(o.parent?.name ?? "")) drop.push(o); }); for (const o of drop) o.removeFromParent(); }
+  // What stands lower than a table gets half the pixels. That is still finer than the wrecks beside it.
+  const edge = Math.max(...new THREE.Box3().setFromObject(scene).getSize(new THREE.Vector3()).toArray()) < 1.25 ? 512 : 1024;
   const shrunk = new Map<THREE.Texture, THREE.Texture>();
   const meshes: THREE.Mesh[] = [];
   scene.traverse((o) => { if ((o as THREE.Mesh).isMesh) meshes.push(o as THREE.Mesh); });
@@ -47,7 +51,7 @@ for (const { id, key, title } of props) {
       const t = m[slot];
       if (!t || (t.userData.packed)) continue;
       let next = shrunk.get(t);
-      if (!next) { const image = t.userData.image as { bytes: Uint8Array; mimeType: string }; next = t; next.userData.image = { bytes: new Uint8Array(await sharp(image.bytes).resize(1024, 1024, { fit: "inside" }).jpeg({ quality: slot === "normalMap" ? 84 : 80, chromaSubsampling: "4:4:4" }).toBuffer()), mimeType: "image/jpeg" }; next.userData.packed = true; shrunk.set(t, next); }
+      if (!next) { const image = t.userData.image as { bytes: Uint8Array; mimeType: string }; next = t; next.userData.image = { bytes: await jpg(image.bytes, slot === "normalMap", edge), mimeType: "image/jpeg" }; next.userData.packed = true; shrunk.set(t, next); }
       m[slot] = next;
     }
     m.name ||= key;
@@ -55,7 +59,7 @@ for (const { id, key, title } of props) {
   }
   let model: THREE.Object3D = fuse(scene);
   const { triangles } = measure(model);
-  if (triangles > 14_000) model = await reduce(model, 14_000 / triangles, 0.004);
+  if (triangles > 10_000) model = await reduce(model, 10_000 / triangles, 0.004);
   const { min, max } = measure(model).bounds, whole = new THREE.Group();
   model.position.set(-(min[0] + max[0]) / 2, -min[1], -(min[2] + max[2]) / 2);
   whole.add(model);

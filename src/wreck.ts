@@ -104,6 +104,12 @@ export function buildWreck(yard: Yard, plan: BodyPlan, change: Partial<WreckStat
     const door = p.kind === "door", id = `${p.id}-${hand}`, group = add(id, `${p.title}, ${hand}`, "panel", door ? 2.4 : 1.7, door && plan.sides.some((q) => q.kind === "wing" && q.id === "wing-front") && p.id === "door-front" ? [] : []);
     const at = shell.flank(sign);
     group.add(skin(outline, at, { flip: sign < 0, holes: opening ? [opening] : [], thick: door ? 0.045 : 0.016 }));
+    const [s0, s1] = shell.stretch(...(bed && p.id === "bed-side" ? [-9, bed.to + 0.036] : [p.from + 0.004, p.to - 0.004]) as [number, number]);
+    // Along the line in cells of 7 cm, round the corner in quarters.
+    const bow = shell.bow(sign, p.from < -8 || p.id === "wing-rear" ? undefined : p.from, p.to > 8 ? undefined : p.to), along = cell / 0.25;
+    const corner = skin(rect(s0 / along, 0, s1 / along, 1), (u, t) => bow(u * along, t), { flip: sign > 0, cell: 0.25, thick: door ? 0.03 : 0.016 }), { uv } = corner.geometry.attributes;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * along, uv.getY(i) * plan.round * 1.57);
+    group.add(corner);
     if (door) {
       const x = p.to - 0.14 < p.from ? p.from : p.from + 0.13, y = belt - 0.11, z = shell.side(x, y), hinge = p.to;
       group.add(yard.box(0.15, 0.022, 0.03, "chrome", [x, y, sign * (z + 0.026)]), yard.box(0.05, 0.03, 0.02, "iron", [x + 0.07, y, sign * (z + 0.012)]));
@@ -260,6 +266,13 @@ export function buildWreck(yard: Yard, plan: BodyPlan, change: Partial<WreckStat
     }
   }
 
+  // Fire leaves no seal, hose or strip.
+  if (state.burnt) for (const { group } of drafts) {
+    const lost: THREE.Object3D[] = [];
+    group.traverse((o) => { if (["rubber", "plastic", "leather", "cloth", "glass"].includes(((o as THREE.Mesh).material as THREE.Material | undefined)?.name ?? "")) lost.push(o); });
+    for (const o of lost) o.removeFromParent();
+  }
+
   // What has gone.
   const order = stripOrder(drafts.map(({ id, needs, fixed, kind, weight }) => ({ id, needs, fixed, kind, weight })), state.seed), gone = new Set(order.slice(0, Math.round(order.length * clamp(state.strip)))), burnt = new Set(state.burnt ? drafts.filter((d) => d.kind === "glass" || d.id.includes("lamp-")).map((d) => d.id) : []);
   const unit = plan.mass / drafts.reduce((n, d) => n + d.weight, 0), root = new THREE.Group(), body = new THREE.Group(), loot = new Map<string, THREE.Object3D>(), parts: VehiclePart[] = [], b = new THREE.Box3(), size = V(0, 0, 0), middle = V(0, 0, 0);
@@ -273,7 +286,7 @@ export function buildWreck(yard: Yard, plan: BodyPlan, change: Partial<WreckStat
     if (state_ === "taken") { loot.set(d.id, d.group); continue; }
     if (d.group.userData.hinge && state.open > 0) swing(d.group, state.open * (0.35 + 0.75 * rnd()));
     if (d.group.userData.lid && state.open > 0.5 && !state.crush) lift(d.group, shell, state.open * 0.75 * (d.id === "bonnet" ? 1 : -1));
-    if (!d.stiff && (state.crush > 0 || state.dents > 0)) bend(d.group, shape);
+    if (!d.id.startsWith("wheel-") && (state.crush > 0 || (!d.stiff && state.dents > 0))) bend(d.group, shape);
     (d.id.startsWith("wheel-") ? root : body).add(d.group);
   }
   // The body comes down onto what is left below it: soft tyres, bare rims, or its own drums.
@@ -333,8 +346,9 @@ export function damage(shell: Shell, state: Pick<WreckState, "seed" | "crush" | 
     const y0 = p.y;
     knock(p);
     if (press <= 0 || y0 <= foot) return p;
-    const uneven = noise(p.x * 0.9, p.z * 0.9, 3.7, state.seed), share = 1 - press * (1 - (goal - foot) / (top - foot)) * (1 + 0.10 * uneven), t = clamp((p.y - foot) / (top - foot));
-    const fold = Math.sin(t * 9 + p.x * 2.1 + state.seed) * 0.05 + Math.sin(t * 21 - p.x * 3.7) * 0.018, out = Math.sin(Math.PI * Math.min(1, t * 1.1)) * press, side = step(0.2, 0.6, Math.abs(p.z) / plan.half) * Math.sign(p.z);
+    // The jaws press the middle down furthest. Between the pillars the roof folds.
+    const uneven = noise(p.x * 0.9, p.z * 0.9, 3.7, state.seed) + 0.6 * noise(p.x * 2.7, p.z * 2.3, 1.2, state.seed), share = 1 - press * (1 - (goal - foot) / (top - foot)) * clamp(1 + 0.42 * uneven, 0.55, 1.25), t = clamp((p.y - foot) / (top - foot));
+    const fold = Math.sin(t * 9 + p.x * 2.1 + state.seed) * 0.085 + Math.sin(t * 17 - p.x * 5.3) * 0.03, out = Math.sin(Math.PI * Math.min(1, t * 1.1)) * press, side = step(0.2, 0.6, Math.abs(p.z) / plan.half) * Math.sign(p.z);
     p.y = foot + (p.y - foot) * share;
     p.z += side * out * (0.13 + fold);
     p.x += out * 0.05 * Math.sin(p.z * 3 + state.seed);

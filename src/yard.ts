@@ -4,7 +4,7 @@ import * as THREE from "three";
 import { toCreasedNormals } from "three/addons/utils/BufferGeometryUtils.js";
 import type { Look } from "./decay.ts";
 import { withEdges } from "./edges.ts";
-import { type Role, roles, span, type Style } from "./styles.ts";
+import { bare, type Role, roles, span, type Style } from "./styles.ts";
 
 export type Tint = THREE.ColorRepresentation;
 export type Finisher = (role: Role) => THREE.Material;
@@ -15,6 +15,8 @@ export class Yard {
   constructor(readonly finish: Finisher, readonly style: Style) {}
 
   mesh(geometry: THREE.BufferGeometry, role: Role, tint?: Tint) {
+    // In the photographs wood grain runs along the first coordinate. In a part it runs along the longest side.
+    if (role === "timber") along(geometry);
     const mesh = new THREE.Mesh(paint(geometry, tint ?? (tinted.has(role) ? "#b9ad94" : "#ffffff")), this.finish(role));
     mesh.name = role;
     return mesh;
@@ -132,6 +134,16 @@ export class Yard {
     return this.mesh(geometry, role, tint);
   }
 }
+function along(geometry: THREE.BufferGeometry) {
+  geometry.computeBoundingBox();
+  const { min, max } = geometry.boundingBox!, size = max.clone().sub(min), { position: p, uv, normal: n } = geometry.attributes, long = size.y >= size.x && size.y >= size.z ? 1 : size.x >= size.z ? 0 : 2;
+  if (!uv) return;
+  for (let i = 0; i < p.count; i++) {
+    // Where the long side runs along the second coordinate, turn the picture.
+    const major = Math.abs(n.getX(i)) > Math.abs(n.getZ(i)) && Math.abs(n.getX(i)) >= Math.abs(n.getY(i)) ? 0 : Math.abs(n.getY(i)) > Math.abs(n.getZ(i)) ? 1 : 2;
+    if (long === (major === 1 ? 2 : 1)) uv.setXY(i, uv.getY(i), uv.getX(i));
+  }
+}
 let head: THREE.BufferGeometry | undefined;
 function boltHead() {
   const hex = new THREE.CylinderGeometry(0.95, 1, 0.75, 6).toNonIndexed().translate(0, 0.5, 0), ring = new THREE.CylinderGeometry(1.7, 1.75, 0.18, 10).toNonIndexed().translate(0, 0.06, 0), result = new THREE.BufferGeometry();
@@ -170,7 +182,7 @@ export function dress<T extends THREE.Object3D>(root: T, look: Look): T {
     const role = (mesh.material as THREE.Material).userData.role as Role | undefined, own = new THREE.Matrix4().multiplyMatrices(home, mesh.matrixWorld), rest = same(own, still) ? undefined : own;
     if (role === undefined) return;
     mesh.material = look.finish(role, rest);
-    if (role === "glass" || role === "lamp" || role === "ice") return;
+    if (bare.has(role)) return;
     let next = edged.get(mesh.geometry);
     if (!next) edged.set(mesh.geometry, next = withEdges(mesh.geometry));
     mesh.geometry = next;
