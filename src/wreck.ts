@@ -286,7 +286,7 @@ export function buildWreck(yard: Yard, plan: BodyPlan, change: Partial<WreckStat
     if (state_ === "taken") { loot.set(d.id, d.group); continue; }
     if (d.group.userData.hinge && state.open > 0) swing(d.group, state.open * (0.35 + 0.75 * rnd()));
     if (d.group.userData.lid && state.open > 0.5 && !state.crush) lift(d.group, shell, state.open * 0.75 * (d.id === "bonnet" ? 1 : -1));
-    if (!d.stiff && (state.crush > 0 || state.dents > 0)) bend(d.group, shape);
+    if (!d.id.startsWith("wheel-") && (state.crush > 0 || (!d.stiff && state.dents > 0))) bend(d.group, shape);
     (d.id.startsWith("wheel-") ? root : body).add(d.group);
   }
   // The body comes down onto what is left below it: soft tyres, bare rims, or its own drums.
@@ -346,8 +346,9 @@ export function damage(shell: Shell, state: Pick<WreckState, "seed" | "crush" | 
     const y0 = p.y;
     knock(p);
     if (press <= 0 || y0 <= foot) return p;
-    const uneven = noise(p.x * 0.9, p.z * 0.9, 3.7, state.seed), share = 1 - press * (1 - (goal - foot) / (top - foot)) * (1 + 0.10 * uneven), t = clamp((p.y - foot) / (top - foot));
-    const fold = Math.sin(t * 9 + p.x * 2.1 + state.seed) * 0.05 + Math.sin(t * 21 - p.x * 3.7) * 0.018, out = Math.sin(Math.PI * Math.min(1, t * 1.1)) * press, side = step(0.2, 0.6, Math.abs(p.z) / plan.half) * Math.sign(p.z);
+    // The jaws press the middle down furthest. Between the pillars the roof folds.
+    const uneven = noise(p.x * 0.9, p.z * 0.9, 3.7, state.seed) + 0.6 * noise(p.x * 2.7, p.z * 2.3, 1.2, state.seed), share = 1 - press * (1 - (goal - foot) / (top - foot)) * clamp(1 + 0.42 * uneven, 0.55, 1.25), t = clamp((p.y - foot) / (top - foot));
+    const fold = Math.sin(t * 9 + p.x * 2.1 + state.seed) * 0.085 + Math.sin(t * 17 - p.x * 5.3) * 0.03, out = Math.sin(Math.PI * Math.min(1, t * 1.1)) * press, side = step(0.2, 0.6, Math.abs(p.z) / plan.half) * Math.sign(p.z);
     p.y = foot + (p.y - foot) * share;
     p.z += side * out * (0.13 + fold);
     p.x += out * 0.05 * Math.sin(p.z * 3 + state.seed);

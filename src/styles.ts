@@ -22,7 +22,7 @@ export type Response = {
 };
 export const responses: Record<Role, Response> = {
   paint: { rusts: 1, bleaches: 1, stains: 1, thin: 1 }, zinc: { rusts: 0.85, bleaches: 0, stains: 1, thin: 1 }, steel: { rusts: 1.25, bleaches: 0, stains: 1, thin: 0 }, iron: { rusts: 0.9, bleaches: 0.2, stains: 0.8, thin: 0 },
-  chrome: { rusts: 0.45, bleaches: 0, stains: 0.5, thin: 0 }, rubber: { rusts: 0, bleaches: 0.35, stains: 0.2, thin: 0 }, timber: { rusts: 0, bleaches: 0.7, stains: 0.7, thin: 0 }, concrete: { rusts: 0, bleaches: 0.15, stains: 0.9, thin: 0 },
+  chrome: { rusts: 0.7, bleaches: 0, stains: 0.5, thin: 0 }, rubber: { rusts: 0, bleaches: 0.35, stains: 0.2, thin: 0 }, timber: { rusts: 0, bleaches: 0.7, stains: 0.7, thin: 0 }, concrete: { rusts: 0, bleaches: 0.15, stains: 0.9, thin: 0 },
   cloth: { rusts: 0, bleaches: 0.8, stains: 0.6, thin: 0 }, plastic: { rusts: 0, bleaches: 1, stains: 0.4, thin: 0 }, leather: { rusts: 0, bleaches: 0.8, stains: 0.3, thin: 0 }, copper: { rusts: 0, bleaches: 0, stains: 0.4, thin: 0 },
   rope: { rusts: 0, bleaches: 0.6, stains: 0.4, thin: 0 }, glass: { rusts: 0, bleaches: 0, stains: 0.3, thin: 0 }, lamp: { rusts: 0, bleaches: 0, stains: 0, thin: 0 }, ice: { rusts: 0, bleaches: 0, stains: 0, thin: 0 },
 };
@@ -71,7 +71,7 @@ export const styles: Style[] = [
     use: { ...common, timber: "timber-dark" }, paints: ["#4a6274", "#8c9aa0", "#a5552f", "#3d4a44", "#c2b69a", "#5a5f66"], cloths: ["#5d6a6c", "#8d5a3a", "#3e4a52"], lamp: "#ffcf8a",
     grain: { finish: "snow", repose: 48, lies: 1.25, grows: 0, low: 0.55 }, bed: "snow",
     weather: { rust: 0.65, bleach: 0.2, blast: 0.1, stain: [0.26, 0.12, 0.06], young: 0.15, water: 0, frost: 1 },
-    build: { pitch: 30, floor: 0.35, awning: 0, posts: ["beam", "pipe"], weights: false }, air: { haze: 0.014, color: "#aebccb", mood: "overcast" } },
+    build: { pitch: 22, floor: 0.35, awning: 0, posts: ["beam", "pipe"], weights: false }, air: { haze: 0.014, color: "#aebccb", mood: "overcast" } },
   { id: "drowned", title: "Drowned quarter", about: "The streets are canals now. Everything stands on legs or floats on drums, runs with rust and turns green below.",
     use: { ...common, timber: "timber-grey" }, paints: ["#2f6a66", "#b99b46", "#7d8a88", "#8a3f2c", "#38536b", "#a9a48e"], cloths: ["#3f6a5e", "#8f8a6a", "#b0653a"], lamp: "#ffd08a",
     grain: { finish: "moss", repose: 60, lies: 0.35, grows: 1, low: 0.9 }, bed: "asphalt",

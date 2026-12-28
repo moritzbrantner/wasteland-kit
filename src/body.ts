@@ -120,15 +120,19 @@ export class Shell {
   /** The way out of the body at a place on the line, without the kinks where two stretches meet. */
   private out(s: number): P2 {
     let x = 0, y = 0;
-    for (let i = -4; i <= 4; i++) { const p = this.on(clamp(s + i * 0.025, 0, this.length)), w = 5 - Math.abs(i); x += p.nx * w; y += p.ny * w; }
+    for (let i = -9; i <= 9; i++) { const p = this.on(clamp(s + i * 0.025, 0, this.length)), w = 10 - Math.abs(i); x += p.nx * w; y += p.ny * w; }
     const l = Math.hypot(x, y) || 1;
     return [x / l, y / l];
   }
   private readonly widths = new Map<number, number>();
+  private readonly rounded = new Map<number, number>();
   /** Half width of the body at a place in the side view. */
   side(x: number, y: number): number {
-    const r = this.corner(x), d = Math.min(this.near(x, y), r);
-    return this.slab(x, y) - r * (1 - Math.sqrt(Math.max(0, 1 - ((r - d) / r) ** 2)));
+    const key = Math.round(x * 5e3) * 40000 + Math.round(y * 5e3), known = this.rounded.get(key);
+    if (known !== undefined) return known;
+    const r = this.corner(x), d = Math.min(this.near(x, y), r), z = this.slab(x, y) - r * (1 - Math.sqrt(Math.max(0, 1 - ((r - d) / r) ** 2)));
+    this.rounded.set(key, z);
+    return z;
   }
   /** The same without the round corner at the top. */
   private slab(x: number, y: number): number {

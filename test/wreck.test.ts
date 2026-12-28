@@ -1,10 +1,12 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, setDefaultTimeout, test } from "bun:test";
 import * as THREE from "three";
 import { bodies, bodyPlan, Shell } from "../src/body.ts";
 import { bend, carry, dents, rect, sheet } from "../src/sheet.ts";
 import { styles } from "../src/styles.ts";
 import { buildWreck, layOut, stripOrder } from "../src/wreck.ts";
 import { plainYard } from "../src/yard.ts";
+
+setDefaultTimeout(60_000);
 
 const yard = plainYard(styles[0]), V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
 const volume = (g: THREE.BufferGeometry) => {

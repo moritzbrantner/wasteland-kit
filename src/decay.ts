@@ -108,7 +108,7 @@ const fragmentColor = /* glsl */ `
     // Rust starts at edges and wherever water stays or brings iron.
     float edgeNear = exp( - rim / ( 0.003 + 0.028 * age ) );
     float attack = 0.52 * edgeNear + 0.62 * stain + 0.6 * stand + 0.16 * ( 1.0 - sun ) * sky + 0.22 * smoothstep( 0.5, 0.0, height );
-    float cover = age * uClimate.x * uAnswer.x * ( 0.36 + 1.05 * attack ) * ( 1.0 - 0.75 * bare );
+    float cover = age * uClimate.x * uAnswer.x * ( 0.44 + 1.25 * attack ) * ( 1.0 - 0.75 * bare );
     float meets = 0.22 + 0.72 * ( crumbs * 0.62 + broad * 0.38 );
     float rust = smoothstep( meets - 0.035, meets + 0.045, cover );
     // Paint lifts in a pale rim before it goes.
