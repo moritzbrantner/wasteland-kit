@@ -104,6 +104,12 @@ export function buildWreck(yard: Yard, plan: BodyPlan, change: Partial<WreckStat
     const door = p.kind === "door", id = `${p.id}-${hand}`, group = add(id, `${p.title}, ${hand}`, "panel", door ? 2.4 : 1.7, door && plan.sides.some((q) => q.kind === "wing" && q.id === "wing-front") && p.id === "door-front" ? [] : []);
     const at = shell.flank(sign);
     group.add(skin(outline, at, { flip: sign < 0, holes: opening ? [opening] : [], thick: door ? 0.045 : 0.016 }));
+    const [s0, s1] = shell.stretch(...(bed && p.id === "bed-side" ? [-9, bed.to + 0.036] : [p.from + 0.004, p.to - 0.004]) as [number, number]);
+    // Along the line in cells of 7 cm, round the corner in quarters.
+    const bow = shell.bow(sign, p.from < -8 || p.id === "wing-rear" ? undefined : p.from, p.to > 8 ? undefined : p.to), along = cell / 0.25;
+    const corner = skin(rect(s0 / along, 0, s1 / along, 1), (u, t) => bow(u * along, t), { flip: sign > 0, cell: 0.25, thick: door ? 0.03 : 0.016 }), { uv } = corner.geometry.attributes;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * along, uv.getY(i) * plan.round * 1.57);
+    group.add(corner);
     if (door) {
       const x = p.to - 0.14 < p.from ? p.from : p.from + 0.13, y = belt - 0.11, z = shell.side(x, y), hinge = p.to;
       group.add(yard.box(0.15, 0.022, 0.03, "chrome", [x, y, sign * (z + 0.026)]), yard.box(0.05, 0.03, 0.02, "iron", [x + 0.07, y, sign * (z + 0.012)]));
@@ -258,6 +264,13 @@ export function buildWreck(yard: Yard, plan: BodyPlan, change: Partial<WreckStat
       if (sign < 0) one.rotation.y = Math.PI;
       group.add(one);
     }
+  }
+
+  // Fire leaves no seal, hose or strip.
+  if (state.burnt) for (const { group } of drafts) {
+    const lost: THREE.Object3D[] = [];
+    group.traverse((o) => { if (["rubber", "plastic", "leather", "cloth", "glass"].includes(((o as THREE.Mesh).material as THREE.Material | undefined)?.name ?? "")) lost.push(o); });
+    for (const o of lost) o.removeFromParent();
   }
 
   // What has gone.

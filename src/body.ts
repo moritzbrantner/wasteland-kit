@@ -109,27 +109,55 @@ export class Shell {
   /** Distance to the line in the side view. */
   private near(x: number, y: number) {
     let best = 1e9;
-    for (let i = 0; i < this.line.length; i += 2) { const [a, b] = this.line[i].p, d = (a - x) ** 2 + (b - y) ** 2; if (d < best) best = d; }
+    for (let i = 1; i < this.line.length; i++) {
+      const [ax, ay] = this.line[i - 1].p, [bx, by] = this.line[i].p, dx = bx - ax, dy = by - ay, t = clamp(((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)), d = (ax + dx * t - x) ** 2 + (ay + dy * t - y) ** 2;
+      if (d < best) best = d;
+    }
     return Math.sqrt(best);
+  }
+  /** Radius of the corner between side and top at a place along the vehicle. */
+  private corner(x: number) { return this.plan.round * (1 + 0.6 * Math.abs(x > 0 ? x / this.front : x / this.rear) ** 8); }
+  /** The way out of the body at a place on the line, without the kinks where two stretches meet. */
+  private out(s: number): P2 {
+    let x = 0, y = 0;
+    for (let i = -4; i <= 4; i++) { const p = this.on(clamp(s + i * 0.025, 0, this.length)), w = 5 - Math.abs(i); x += p.nx * w; y += p.ny * w; }
+    const l = Math.hypot(x, y) || 1;
+    return [x / l, y / l];
   }
   private readonly widths = new Map<number, number>();
   /** Half width of the body at a place in the side view. */
   side(x: number, y: number): number {
+    const r = this.corner(x), d = Math.min(this.near(x, y), r);
+    return this.slab(x, y) - r * (1 - Math.sqrt(Math.max(0, 1 - ((r - d) / r) ** 2)));
+  }
+  /** The same without the round corner at the top. */
+  private slab(x: number, y: number): number {
     const key = Math.round(x * 5e3) * 40000 + Math.round(y * 5e3), known = this.widths.get(key);
     if (known !== undefined) return known;
-    const { half, sill, belt, lean, round, wheels } = this.plan, u = x > 0 ? x / this.front : x / this.rear, t = clamp((y - sill) / (belt - sill));
+    const { half, sill, belt, lean, wheels } = this.plan, u = x > 0 ? x / this.front : x / this.rear, t = clamp((y - sill) / (belt - sill));
     let z = half * (1 - 0.085 * u ** 6 - 0.02 * u * u) * (0.94 + 0.06 * Math.sin(Math.PI * clamp(0.12 + t * 0.82)));
     // A pressed line along the flank keeps the light busy.
     z += 0.010 * step(0.56, 0.64, t) * (1 - step(0.64, 0.98, t));
     if (y > belt) z -= (y - belt) * lean + 0.022 * step(0, 0.05, y - belt);
     for (const w of wheels) { const d = Math.hypot(x - w.x, y - w.radius), rim = w.radius * 1.2; if (y > w.radius * 0.6) z += 0.016 * Math.exp(-(((d - rim) / 0.055) ** 2)); }
-    const r = round * (1 + 0.6 * Math.abs(u) ** 8), d = Math.min(this.near(x, y), r);
-    z -= r * (1 - Math.sqrt(Math.max(0, 1 - ((r - d) / r) ** 2)));
     this.widths.set(key, z);
     return z;
   }
   /** A point on the flank. `hand` is 1 for the right side and -1 for the left. */
   flank(hand: number) { return (x: number, y: number) => new THREE.Vector3(x, y, hand * this.side(x, y)); }
+  /** A point on the round corner that joins flank and top: distance along the line, and 0 at the top to 1 at the flank. */
+  bow(hand: number, from = -9, to = 9) {
+    return (s: number, t: number) => {
+      // At a gap between two parts the corner keeps to the gap.
+      const p = this.on(s), [nx, ny] = this.out(s), r = this.corner(p.x), a = t * Math.PI / 2, d = r * (1 - Math.cos(a)), x = p.x - nx * d * step(0, 0.12, Math.min(p.x - from, to - p.x)), y = p.y - ny * d;
+      return new THREE.Vector3(x, y, hand * (this.slab(x, y) - r * (1 - Math.sin(a))));
+    };
+  }
+  /** Where along the line a stretch between two places lies, for the parts whose top edge is the line. */
+  stretch(from: number, to: number): [number, number] {
+    const inside = this.line.filter(({ p }) => p[0] >= from && p[0] <= to);
+    return [inside[0].s, inside.at(-1)!.s];
+  }
   /** A point on the strip: distance along the line, and metres from the middle at full width. */
   across = (s: number, v: number) => {
     const { x, y, nx, ny } = this.on(s), { half } = this.plan, q = v / half, w = this.side(x, y), crown = 0.034 * (1 - q * q) + 0.012 * (1 - q ** 6);
@@ -137,7 +165,7 @@ export class Shell {
   };
   /** The flank as one outline, with the wheel arches cut out. */
   outline(): P2[] {
-    const { sill, wheels } = this.plan, top = this.line.map((l) => l.p), low: P2[] = [], lift = (x: number) => sill + 0.06 * Math.max(0, Math.abs(x > 0 ? x / this.front : x / this.rear) - 0.8) * 5 * 0.2;
+    const { sill, wheels } = this.plan, top = this.line.filter((_, i) => i % 2 === 0 || i === this.line.length - 1).map(({ p: [x, y], s }): P2 => { const [nx, ny] = this.out(s), r = this.corner(x); return [x - nx * r, y - ny * r]; }), low: P2[] = [], lift = (x: number) => sill + 0.06 * Math.max(0, Math.abs(x > 0 ? x / this.front : x / this.rear) - 0.8) * 5 * 0.2;
     for (const w of [...wheels].sort((a, b) => a.x - b.x)) {
       const r = w.radius * 1.2, y0 = sill, dy = y0 - w.radius, dx = Math.sqrt(Math.max(0, r * r - dy * dy)), from = Math.atan2(dy, -dx), n = 18;
       low.push([w.x - dx, lift(w.x - dx)]);
@@ -162,7 +190,7 @@ export class Shell {
     return piece;
   }
   window(from: number, to: number, low = this.plan.belt + 0.035, frame = 0.055): P2[] | undefined {
-    const o = clip(band(this.inset(frame), from + frame, to - frame), (p) => p[1] - low);
+    const o = clip(band(this.inset(Math.max(frame, this.plan.round + 0.012)), from + frame, to - frame), (p) => p[1] - low);
     return o.length > 2 && Math.abs(area(o)) > 0.03 ? round(o, 0.03) : undefined;
   }
 }

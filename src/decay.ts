@@ -247,6 +247,8 @@ export class Look {
     base.vertexColors = true;
     if (role === "glass" || role === "ice" || role === "lamp") { this.skins.set(key, { material: base, uniforms: {}, role }); return base; }
     if (role === "cloth") base.side = THREE.DoubleSide;
+    // The photographs show old hand-painted plate. On pressed sheet that much relief looks like leather.
+    if (role === "paint") base.normalScale.setScalar(0.3);
     return this.wear(base, responses[role], key, rest, role);
   }
   /** Weather a material from anywhere else. It keeps its own pictures. */
