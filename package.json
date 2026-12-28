@@ -6,7 +6,7 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "check": "tsc -p . && bun test --parallel",
+    "check": "tsc -p . && asset-kit build && bun test --parallel",
     "all": "asset-kit all",
     "serve": "asset-kit serve"
   },

@@ -21,18 +21,8 @@ import { type Entry, entries, type Made } from "./pieces.ts";
 const out = resolve(".kit/baked"), words = process.argv.slice(2).filter((a) => !a.startsWith("--")), share = process.argv.find((a) => a.startsWith("--share="))?.slice(8).split("/").map(Number);
 const bare = new Set<Role>(["glass", "lamp", "ice"]);
 await mkdir(out, { recursive: true });
-
-if (process.argv.includes("--pack")) await pack();
-else {
-  const wanted = entries.filter((e) => words.length ? words.some((w) => e.key.includes(w)) : !existsSync(join(out, `${e.key}.json`)));
-  const crew = Math.min(4, wanted.length);
-  if (!share && crew > 1) {
-    const runs = Array.from({ length: crew }, (_, i) => Bun.spawn([process.execPath, import.meta.path, ...process.argv.slice(2), `--share=${i}/${crew}`], { stdout: "inherit", stderr: "inherit" }));
-    const codes = await Promise.all(runs.map((r) => r.exited));
-    process.exit(Math.max(...codes));
-  }
-  await bakeAll(share ? wanted.filter((_, i) => i % share[1] === share[0]) : wanted);
-}
+// `asset-kit build` has fetched the finishes before.
+const sources = join(resolve(".kit/sources"), `parts-${parts.sha256.slice(0, 12)}`), finishes = await Bun.file(join(sources, "kit.json")).json() as { pieces: { key: string; files: { path: string }[] }[] };
 
 type Prepared = { entry: Entry; made: Made; tree: THREE.Group; meshes: { mesh: THREE.Mesh; role: Role; flat: THREE.BufferGeometry; count: number; use: Uint32Array; uv: Float32Array }[]; bin: ArrayBuffer; job: object; filled: number };
 /** Everything up to the drawing. */
@@ -57,7 +47,7 @@ async function prepare(entry: Entry): Promise<Prepared> {
   for (const { flat } of meshes) { const { position } = flat.attributes; for (let i = 0; i < position.count; i += 3) area += q.fromBufferAttribute(position, i + 1).sub(p.fromBufferAttribute(position, i)).cross(r.fromBufferAttribute(position, i + 2).sub(p)).length() / 2; }
   let density = Math.sqrt(entry.size ** 2 * 0.86 / area);
   for (let turn = 0; ; turn++) {
-    a.packCharts({ resolution: entry.size, texelsPerUnit: density, padding: 4, bilinear: true, rotateCharts: true, rotateChartsToAxis: true });
+    a.packCharts({ resolution: entry.size, texelsPerUnit: density, padding: 2, bilinear: true, rotateCharts: true, rotateChartsToAxis: true });
     if (a.atlasCount <= 1 && a.width <= entry.size && a.height <= entry.size) break;
     if (turn > 40) throw new Error(`${entry.key} does not fit its atlas`);
     density *= 0.965;
@@ -82,7 +72,7 @@ async function prepare(entry: Entry): Promise<Prepared> {
     new Float32Array(bin, at, m.count * 2).set(m.uv); at += m.count * 8;
   }
   console.log(`${entry.key}: ${triangles} triangles, ${measure(tree).triangles} kept, ${Math.round(density)} pixels a metre`);
-  return { entry, made, tree, meshes, bin, filled: density, job: { style: entry.style.id, age: entry.age, size: entry.size, field: { cell: field.cell, n: field.n, min: field.min.toArray(), size: field.size.toArray() }, meshes: meshes.map(({ role, count }) => ({ role, count })) } };
+  return { entry, made, tree, meshes, bin, filled: density, job: { style: entry.style.id, finishes: `/source/${finishes.pieces.find((q) => q.key === `finishes-${entry.style.id}`)!.files[0].path}`, age: entry.age, size: entry.size, field: { cell: field.cell, n: field.n, min: field.min.toArray(), size: field.size.toArray() }, meshes: meshes.map(({ role, count }) => ({ role, count })) } };
 }
 
 /** Halve a drawing, spread colour over the seams so that no filter reaches the gaps, and pack it. */
@@ -123,25 +113,24 @@ async function bakeAll(list: Entry[]) {
   if (!list.length) return;
   const page_ = await Bun.build({ entrypoints: [join(import.meta.dir, "bake-page.ts")], target: "browser" });
   if (!page_.success) throw new AggregateError(page_.logs, "The page did not bundle");
-  const script = await page_.outputs[0].text(), sources = join(resolve(".kit/sources"), `parts-${parts.sha256.slice(0, 12)}`), kit = await Bun.file(join(sources, "kit.json")).json() as { pieces: { key: string; files: { path: string }[] }[] };
-  const jobs = new Map<string, Prepared>(), drawn = new Map<string, Uint8Array[]>();
+  const script = await page_.outputs[0].text();
+  const wrong: string[] = [], jobs = new Map<string, Prepared>(), drawn = new Map<string, Uint8Array[]>();
   const server = Bun.serve({ port: 0, hostname: "127.0.0.1", maxRequestBodySize: 1 << 28, async fetch(request) {
     const [, what, name, more] = new URL(request.url).pathname.split("/");
     if (!what) return new Response("<!doctype html><script type=module src=/page.js></script>", { headers: { "content-type": "text/html" } });
     if (what === "page.js") return new Response(script, { headers: { "content-type": "text/javascript" } });
-    // The finish files name their pictures by relative path.
-    if (what === "finishes") { const path = kit.pieces.find((q) => q.key === `finishes-${name}`)!.files[0].path; return Response.redirect(`/source/${path}`); }
     if (what === "source") return new Response(Bun.file(join(sources, new URL(request.url).pathname.slice(8))));
     if (what === "job") { const [key, kind] = [name.slice(0, name.lastIndexOf(".")), name.slice(name.lastIndexOf(".") + 1)], j = jobs.get(key)!; return kind === "json" ? Response.json(j.job) : new Response(j.bin); }
     if (what === "out") { const l = drawn.get(name) ?? []; l[Number(more)] = new Uint8Array(await request.arrayBuffer()); drawn.set(name, l); return new Response("ok"); }
     return new Response("Not found", { status: 404 });
   } });
   const { chromium } = await import("playwright"), browser = await chromium.launch(process.env.CPU ? { args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"] } : { args: ["--use-gl=angle", "--use-angle=gl-egl", "--ignore-gpu-blocklist"], env: { ...process.env as Record<string, string>, ...(existsSync("/usr/lib/wsl/lib") ? { GALLIUM_DRIVER: "d3d12", MESA_LOADER_DRIVER_OVERRIDE: "d3d12", LD_LIBRARY_PATH: "/usr/lib/wsl/lib" } : {}) } }), page = await browser.newPage();
-  page.on("console", (m) => { if (m.type() === "error") console.log("page:", m.text().slice(0, 1500)); }); page.on("pageerror", (e) => console.log("page:", e.message));
+  page.on("console", (m) => { if (m.type() === "error") wrong.push(m.text().slice(0, 1500)); }); page.on("pageerror", (e) => wrong.push(e.message));
   await page.goto(`${server.url}`); await page.waitForFunction(() => (window as unknown as { ready?: boolean }).ready);
   for (const entry of list) {
     const j = await prepare(entry); jobs.set(entry.key, j);
     await page.evaluate((key) => (window as unknown as { bake(key: string): Promise<void> }).bake(key), entry.key);
+    if (wrong.length) throw new Error(`${entry.key}: ${wrong.slice(0, 3).join("\n")}`);
     const pictures = await Promise.all(drawn.get(entry.key)!.map((raw, i) => picture(raw, entry.size, i)));
     if (pictures[0].filled < 0.2) throw new Error(`${entry.key}: only ${Math.round(pictures[0].filled * 100)} percent of the atlas was drawn`);
     drawn.delete(entry.key); jobs.delete(entry.key);
@@ -172,7 +161,9 @@ function plain(role: Role, entry: Entry) {
 
 async function pack() {
   const pieces: MadePiece[] = [];
+  const some = process.argv.includes("--some");
   for (const { key } of entries) {
+    if (some && !existsSync(join(out, `${key}.json`))) continue;
     const { scene, clips } = await readGlb(new Uint8Array(await Bun.file(join(out, `${key}.glb`)).arrayBuffer())), { moving, ...about } = await Bun.file(join(out, `${key}.json`)).json();
     // The reader puts the root of the file into a scene of its own.
     pieces.push({ key, ...about, model: scene, clips, keep: moving, separate: true });
@@ -183,4 +174,16 @@ async function pack() {
   const tar = Bun.spawnSync(["tar", "--sort=name", "--mtime=2026-01-01", "--owner=0", "--group=0", "-cf", file, "-C", join(root, "dist/kit"), "."]);
   if (tar.exitCode) throw new Error(tar.stderr.toString());
   console.log(`${pieces.length} pieces`, new Bun.CryptoHasher("sha256").update(await Bun.file(file).arrayBuffer()).digest("hex"));
+}
+
+if (process.argv.includes("--pack")) await pack();
+else {
+  const wanted = entries.filter((e) => words.length ? words.some((w) => e.key.includes(w)) : !existsSync(join(out, `${e.key}.json`)));
+  const crew = Math.min(4, wanted.length);
+  if (!share && crew > 1) {
+    const runs = Array.from({ length: crew }, (_, i) => Bun.spawn([process.execPath, import.meta.path, ...process.argv.slice(2), `--share=${i}/${crew}`], { stdout: "inherit", stderr: "inherit" }));
+    const codes = await Promise.all(runs.map((r) => r.exited));
+    process.exit(Math.max(...codes));
+  }
+  await bakeAll(share ? wanted.filter((_, i) => i % share[1] === share[0]) : wanted);
 }
