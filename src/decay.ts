@@ -16,8 +16,10 @@ export type Age = {
   wind: number;
   /** Height of the ground or water line in the object's own frame. */
   ground: number;
+  /** Paint the causes instead of the effect: 1 iron in the water, 2 standing water, 3 sun, 4 open sky, 5 bare edges. */
+  show: number;
 };
-export const usual: Age = { age: 0.6, grain: 0.5, burnt: 0, wind: 20, ground: 0 };
+export const usual: Age = { age: 0.6, grain: 0.5, burnt: 0, wind: 20, ground: 0, show: 0 };
 
 const vertexHead = /* glsl */ `
   attribute vec3 edge;
@@ -40,7 +42,7 @@ const vertexBody = /* glsl */ `
 /** The finish the wind brings, the rust, and the numbers behind them. */
 const fragmentHead = /* glsl */ `
   uniform sampler3D uField;
-  uniform vec3 uFieldMin, uFieldSize, uStainTone;
+  uniform vec3 uFieldMin, uFieldSize, uStainTone, uGrainTone;
   uniform float uCell;
   uniform sampler2D uRust, uRustNormal, uGrain, uGrainNormal;
   uniform vec4 uAge;        // age, grain, burnt, ground
@@ -49,6 +51,7 @@ const fragmentHead = /* glsl */ `
   uniform vec4 uClimate;    // rust, bleach, young, frost
   uniform vec4 uWind;       // direction in plan, water depth, repose as cosine
   uniform vec2 uSpans;      // rust, grain
+  uniform float uShow;
   varying vec3 vRest, vRestNormal, vEdge;
   varying mat3 vToView;
   vec3 wasteNormal = vec3( 0.0 );
@@ -94,7 +97,7 @@ const fragmentColor = /* glsl */ `
     // Sun: pigment goes first where the day is longest.
     float fade = clamp( sun * age * uClimate.y * uAnswer.y * ( 0.75 + 0.5 * broad ), 0.0, 1.0 );
     float chalk = wasteGrey( color );
-    color = mix( color, mix( vec3( chalk ), color, 0.42 ) * 0.72 + 0.20 * vec3( 1.0, 0.96, 0.9 ), fade * 0.85 );
+    color = mix( color, mix( vec3( chalk ), color, 0.55 ) * 0.78 + 0.13 * vec3( 1.0, 0.96, 0.9 ), fade * 0.85 );
     rough = mix( rough, 0.92, fade * 0.7 );
 
     // Flying grain scours what faces the wind, most within a metre of the ground.
@@ -149,7 +152,7 @@ const fragmentColor = /* glsl */ `
     #endif
 
     // Sand, snow, salt or moss. It lies on what is level, clings low down, and grows where it is wet.
-    vec3 grain = texture2D( uGrain, lay / uSpans.y ).rgb;
+    vec3 grain = texture2D( uGrain, lay / uSpans.y ).rgb * uGrainTone;
     vec3 grainDent = texture2D( uGrainNormal, lay / uSpans.y ).xyz * 2.0 - 1.0;
     float level = smoothstep( uWind.w - 0.16, uWind.w + 0.14, N.y );
     float shelter = 1.0 - 0.45 * windward;
@@ -182,6 +185,11 @@ const fragmentColor = /* glsl */ `
     metal = mix( metal, 0.0, rime );
     rough = mix( rough, 0.8, rime );
 
+    if ( uShow > 0.5 ) {
+      float cause = uShow < 1.5 ? stain : uShow < 2.5 ? stand : uShow < 3.5 ? sun : uShow < 4.5 ? sky : exp( - rim / 0.02 );
+      vec3 warm = uShow < 1.5 ? vec3( 0.85, 0.22, 0.04 ) : uShow < 2.5 ? vec3( 0.05, 0.35, 0.8 ) : uShow < 3.5 ? vec3( 1.0, 0.72, 0.2 ) : uShow < 4.5 ? vec3( 0.55, 0.75, 0.95 ) : vec3( 0.9, 0.2, 0.35 );
+      color = mix( vec3( 0.16, 0.155, 0.15 ), warm, clamp( cause, 0.0, 1.0 ) ); metal = 0.0; rough = 0.9; heap = 0.0; n = vec3( 0.0 );
+    }
     diffuseColor.rgb = max( color, vec3( 0.004 ) );
     wasteNormal = vToView * n;
     wasteCover = heap * 0.85;
@@ -214,14 +222,15 @@ export class Look {
       uField: { value: null }, uFieldMin: { value: new THREE.Vector3() }, uFieldSize: { value: new THREE.Vector3(1, 1, 1) }, uCell: { value: 0.05 },
       uRust: { value: rust?.map ?? blank }, uRustNormal: { value: rust?.normalMap ?? blank }, uGrain: { value: grain?.map ?? blank }, uGrainNormal: { value: grain?.normalMap ?? blank },
       uAge: { value: new THREE.Vector4() }, uWind: { value: new THREE.Vector4() }, uStainTone: { value: new THREE.Vector3(...w.stain) },
-      uBring: { value: new THREE.Vector4(g.lies, g.grows, g.low, w.blast) }, uClimate: { value: new THREE.Vector4(w.rust, w.bleach, w.young, w.frost) }, uSpans: { value: new THREE.Vector2(span.rust, span.grain) },
+      uBring: { value: new THREE.Vector4(g.lies, g.grows, g.low, w.blast) }, uClimate: { value: new THREE.Vector4(w.rust, w.bleach, w.young, w.frost) }, uSpans: { value: new THREE.Vector2(span.rust, span.grain) }, uShow: { value: 0 }, uGrainTone: { value: new THREE.Color(g.tone) },
     };
     this.weather(options.field ?? calm());
     this.set({});
   }
   set(change: Partial<Age>) {
     Object.assign(this.state, change);
-    const { age, grain, burnt, wind, ground } = this.state, a = wind * Math.PI / 180;
+    const { age, grain, burnt, wind, ground, show } = this.state, a = wind * Math.PI / 180;
+    this.shared.uShow.value = show;
     this.shared.uAge.value.set(age, grain, burnt, ground);
     this.shared.uWind.value.set(Math.cos(a), Math.sin(a), this.style.weather.water, Math.cos(this.style.grain.repose * Math.PI / 180));
   }

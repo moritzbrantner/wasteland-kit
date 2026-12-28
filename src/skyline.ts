@@ -42,3 +42,23 @@ export function pylon(yard: Yard, options: { seed?: number; height?: number; dow
   root.name = "pylon";
   return root;
 }
+
+/** A line of telegraph poles. Some lean, one is down, and the wires that are left hang in true curves between them. */
+export function poles(yard: Yard, line: [number, number][], options: { seed?: number; height?: number; ground?: (x: number, z: number) => number } = {}): THREE.Group {
+  const { seed = 1, height = 7.2, ground = () => 0 } = options, rnd = random(`poles/${seed}`), root = new THREE.Group();
+  const heads = line.map(([x, z], i) => {
+    const [ax, az] = line[Math.max(0, i - 1)], [bx, bz] = line[Math.min(line.length - 1, i + 1)], way = V(bx - ax, 0, bz - az).normalize(), across = V(-way.z, 0, way.x), foot = V(x, ground(x, z) - 0.6, z), lean = V(rnd.range(-0.1, 0.1), 1, rnd.range(-0.1, 0.1)).addScaledVector(across, i % 4 === 2 ? 0.28 : 0).normalize(), up = (h: number) => foot.clone().addScaledVector(lean, h);
+    root.add(yard.rod(foot, up(height), 0.13, "timber", undefined, 9, 0.095));
+    for (const h of [height - 0.45, height - 1.05]) { root.add(yard.rod(up(h).addScaledVector(across, -0.85), up(h).addScaledVector(across, 0.85), 0.05, "timber", undefined, 6)); }
+    return [-0.75, 0.75].flatMap((s) => [height - 0.45, height - 1.05].map((h) => { const at = up(h).addScaledVector(across, s); root.add(yard.rod(at.clone(), at.clone().add(V(0, 0.16, 0)), 0.035, "plastic", "#cfd6d2", 7)); return at.add(V(0, 0.15, 0)); }));
+  });
+  for (let i = 1; i < heads.length; i++) heads[i].forEach((b, w) => {
+    const a = heads[i - 1][w], gone = rnd(), n = 14, sag = a.distanceTo(b) * rnd.range(0.03, 0.055);
+    // A wire that broke hangs from its pole and lies along the ground.
+    if (gone > 0.82) return;
+    if (gone > 0.66) { const low = ground(a.x, a.z) + 0.03, end = a.clone().lerp(b, 0.28); let from = a.clone(); for (let k = 1; k <= 8; k++) { const t = k / 8, p = V(a.x + (end.x - a.x) * t ** 2, a.y + (low - a.y) * (1 - (1 - t) ** 1.6), a.z + (end.z - a.z) * t ** 2); root.add(yard.rod(from, p, 0.012, "iron", undefined, 4)); from = p; } return; }
+    let from = a.clone(); for (let k = 1; k <= n; k++) { const t = k / n, p = a.clone().lerp(b, t); p.y -= sag * 4 * t * (1 - t); root.add(yard.rod(from, p, 0.012, "iron", undefined, 4)); from = p; }
+  });
+  root.name = "poles";
+  return root;
+}

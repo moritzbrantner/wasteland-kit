@@ -147,8 +147,8 @@ export class Shell {
     this.widths.set(key, z);
     return z;
   }
-  /** A point on the flank. `hand` is 1 for the right side and -1 for the left. */
-  flank(hand: number) { return (x: number, y: number) => new THREE.Vector3(x, y, hand * this.side(x, y)); }
+  /** A point on the flank, below the round corner that `bow` makes. `hand` is 1 for the right side and -1 for the left. */
+  flank(hand: number) { return (x: number, y: number) => new THREE.Vector3(x, y, hand * this.slab(x, y)); }
   /** A point on the round corner that joins flank and top: distance along the line, and 0 at the top to 1 at the flank. */
   bow(hand: number, from = -9, to = 9) {
     return (s: number, t: number) => {

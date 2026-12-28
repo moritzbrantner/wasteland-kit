@@ -21,6 +21,16 @@ export function tint(air: Air): THREE.Object3D {
   };
   return o;
 }
+/** A belt of dust along the horizon, in the colour of the haze, so that hills and houses fade into the same air. */
+export function belt(color: string, options: { high?: number; radius?: number; strength?: number; from?: string } = {}): THREE.Mesh {
+  const { high = 0.42, radius = 420, strength = 1 } = options, material = new THREE.ShaderMaterial({
+    uniforms: { color: { value: new THREE.Color(color) }, high: { value: high }, strength: { value: strength } }, side: THREE.BackSide, transparent: true, depthWrite: false,
+    vertexShader: "varying vec3 way; void main() { way = position; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 ); }",
+    fragmentShader: "uniform vec3 color; uniform float high, strength; varying vec3 way; void main() { float y = normalize( way ).y / high; gl_FragColor = vec4( color, strength * ( y < 0.0 ? 1.0 : exp( - y * y * 3.2 - y * 1.1 ) ) ); }",
+  }), mesh = new THREE.Mesh(new THREE.SphereGeometry(radius, 48, 24), material);
+  mesh.userData.guide = true; mesh.renderOrder = -1; mesh.name = "belt"; mesh.frustumCulled = false;
+  return mesh;
+}
 let puff: THREE.CanvasTexture | undefined;
 function cloud() {
   if (puff) return puff;

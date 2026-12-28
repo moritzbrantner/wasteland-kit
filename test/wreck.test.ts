@@ -55,7 +55,7 @@ describe("vehicles", () => {
       for (let s = 0.3; s < shell.length - 0.3; s += 0.21) {
         const roof = shell.across(s, plan.half), edge = bow(s, 0), low = bow(s, 1);
         expect(edge.distanceTo(roof)).toBeLessThan(0.012);
-        expect(Math.abs(low.z - shell.side(low.x, low.y))).toBeLessThan(0.02);
+        expect(low.distanceTo(shell.flank(1)(low.x, low.y))).toBeLessThan(1e-6);
       }
     }
   });

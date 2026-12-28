@@ -10,14 +10,14 @@ import { clamp } from "../src/noise.ts";
 import { highrise, pylon } from "../src/skyline.ts";
 import { style } from "../src/styles.ts";
 import { buildWreck } from "../src/wreck.ts";
-import { dust, smoke, tint } from "./air.ts";
+import { belt, dust, smoke, tint } from "./air.ts";
 import { age, bookOf, found, within, yardOf } from "./look.ts";
 
-const LOOP = 24, WIND = 288, SUN = 200;
+const FOG = "#a98465", LOOP = 24, WIND = 288, SUN = 17;
 const hard = (x: number, z: number) => 0.55 * Math.exp(-(((x + 7) / 9) ** 2 + ((z + 10) / 7) ** 2)) + 0.35 * Math.exp(-(((x - 11) / 8) ** 2 + ((z + 6) / 8) ** 2)) - 0.012 * Math.max(0, z);
 
 export const outpost: ShowScene = {
-  id: "outpost", title: "The outpost", mood: "dusk", ground: "none", haze: 0.0125, duration: LOOP, start: 5, bloom: 0.12, turnSky: 60,
+  id: "outpost", title: "The outpost", mood: "dusk", ground: "none", haze: 0.005, duration: LOOP, start: 5, bloom: 0.12, turnSky: 14,
   text: "A gate, a tower and a few roofs, built from one heap of scrap. Sand has blown against whatever stood in its way. Open the gate, or let it blow for a year more.",
   controls: [{ key: "gate", label: "Gate", type: "range", min: 0, max: 1, step: 0.02, value: 0.62, live: true }, { key: "age", label: "Age", type: "range", min: 0, max: 1, step: 0.02, value: 0.66, live: true }, { key: "blown", label: "Sand blown in", type: "range", min: 0, max: 2, step: 0.1, value: 1 }, { key: "lamps", label: "Lamps", type: "toggle", value: true, live: true }],
   camera: { position: [-3.6, 1.95, 15.5], target: [0.9, 2.15, 0], fov: 46 },
@@ -66,9 +66,9 @@ async function settle(stage: Stage, blown: number, live: Live) {
   // The city.
   const far: [THREE.Object3D, number, number, number, number][] = [[highrise(yard, { seed: 4, floors: 13, bays: [5, 3], ruin: 0.55 }), -46, -118, 0.5, -1.5], [highrise(yard, { seed: 7, floors: 9, bays: [6, 3], ruin: 0.7 }), -84, -104, 0.2, -2], [highrise(yard, { seed: 12, floors: 17, bays: [4, 3], ruin: 0.4 }), -14, -168, -0.3, -2], [highrise(yard, { seed: 15, floors: 7, bays: [7, 3], ruin: 0.8 }), 28, -150, 0.1, -2.5], [highrise(yard, { seed: 21, floors: 12, bays: [4, 4], ruin: 0.6 }), 74, -140, 0.6, -2], [pylon(yard, { seed: 1, height: 26 }), 33, -66, 0.4, -0.5], [pylon(yard, { seed: 2, height: 26, down: 0.7 }), 70, -88, 0.5, -0.5]];
   const skyline = new THREE.Group(); for (const [o, x, z, turn, down] of far) { o.position.set(x, ground.far(x, z) + down, z); o.rotation.y = turn; skyline.add(o); }
-  const { look } = await age(stage, s, skyline, { age: 0.6, grain: 0.5, wind: WIND, ground: 0 }, { cell: 1.2, edges: false, holes: false }); looks.push(look); root.add(skyline);
+  const { look } = await age(stage, s, skyline, { age: 0.6, grain: 0.5, wind: WIND, ground: 0 }, { cell: 1.2, edges: false, holes: false }); looks.push(look); skyline.traverse((o) => { o.userData.guide = true; }); root.add(skyline);
   const blow = dust({ wind: WIND, speed: 6, area: [44, 30], centre: [0, 2], color: "#e0b184", ground: ground.height, seconds: LOOP, strength: 0.42 }), fumes = smoke(new THREE.Vector3(1.6, 4.2, -13.2), WIND, { seconds: LOOP, strength: 0.4 });
-  root.add(blow.object, fumes.object, tint({ fog: "#c08a5c", sun: "#ffb070", sky: 1 }));
+  root.add(blow.object, fumes.object, belt(FOG), tint({ fog: FOG, sun: "#ffb070", power: 1.25, sky: 0.95 }));
   const set = (v: Live) => { door.swing(v.gate); for (const l of looks) l.set(v); for (const l of lamps) l.visible = v.lamps; for (const b of bulbs) (b.material as THREE.MeshStandardMaterial).emissiveIntensity = v.lamps ? 9 : 0; };
   set(live);
   return { object: root, sample: (t: number) => { mill.sample(t); oil.sample(t); blow.sample(t); fumes.sample(t); }, set: (v: Record<string, unknown>) => set({ age: v.age as number, gate: v.gate as number, lamps: v.lamps as boolean }), dispose: () => { for (const l of looks) l.dispose(); } };

@@ -38,6 +38,12 @@ export function obstacles(objects: THREE.Object3D[], hard: (x: number, z: number
   }
   const tops = new Map<string, number>();
   for (const [key, bits] of filled) { let n = 0; while (bits & (1 << n)) n++; if (n > 1) tops.set(key, n * step_); }
+  // Sand does not get into what is closed all round.
+  if (tops.size) {
+    const all = [...tops.keys()].map((k) => k.split(",").map(Number)), x0 = Math.min(...all.map((c) => c[0])) - 1, x1 = Math.max(...all.map((c) => c[0])) + 1, z0 = Math.min(...all.map((c) => c[1])) - 1, z1 = Math.max(...all.map((c) => c[1])) + 1, seen = new Set<string>([`${x0},${z0}`]), todo: [number, number][] = [[x0, z0]];
+    for (let c = todo.pop(); c; c = todo.pop()) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const x = c[0] + a, z = c[1] + b, key = `${x},${z}`; if (x < x0 || x > x1 || z < z0 || z > z1 || seen.has(key) || tops.has(key)) continue; seen.add(key); todo.push([x, z]); }
+    for (let z = z0; z <= z1; z++) for (let x = x0, last = 0.6; x <= x1; x++) { const key = `${x},${z}`, t = tops.get(key); if (t !== undefined) last = t; else if (!seen.has(key)) tops.set(key, last); }
+  }
   return (x, z) => { const t = tops.get(`${Math.floor(x / cell)},${Math.floor(z / cell)}`); return t === undefined ? undefined : hard(x, z) + t; };
 }
 
@@ -78,7 +84,7 @@ export function land(style: Style, book: FinishBook | undefined, options: LandOp
   geometry.computeVertexNormals();
   // The outer rings run round the other way.
   const mesh = new THREE.Mesh(geometry, soil(style, book, wind)), object = new THREE.Group();
-  mesh.name = "land"; mesh.receiveShadow = true; object.name = "land"; object.add(mesh);
+  mesh.name = "land"; mesh.receiveShadow = true; mesh.userData.guide = true; object.name = "land"; object.add(mesh);
   return { object, drift: d, height, hard, depth, far };
 }
 
@@ -88,13 +94,13 @@ export function soil(style: Style, book: FinishBook | undefined, wind: number): 
   material.name = `${style.id} land`;
   if (!bed || !grain || !ripples) return material;
   material.map = bed.map; material.normalMap = bed.normalMap;
-  const a = wind * Math.PI / 180, uniforms = { uGrain: { value: grain.map }, uGrainNormal: { value: grain.normalMap }, uRipple: { value: ripples.map }, uRippleNormal: { value: ripples.normalMap }, uTurn: { value: new THREE.Vector2(Math.cos(a), Math.sin(a)) }, uSpan: { value: new THREE.Vector3(span.bed, span.ground, style.id === "dustbowl" || style.id === "saltpan" ? 1 : 0) } };
+  const a = wind * Math.PI / 180, uniforms = { uGrain: { value: grain.map }, uGrainNormal: { value: grain.normalMap }, uRipple: { value: ripples.map }, uRippleNormal: { value: ripples.normalMap }, uTurn: { value: new THREE.Vector2(Math.cos(a), Math.sin(a)) }, uTone: { value: new THREE.Color(style.grain.tone) }, uSpan: { value: new THREE.Vector3(span.bed, span.ground, style.id === "dustbowl" || style.id === "saltpan" ? 1 : 0) } };
   material.customProgramCacheKey = () => "waste land";
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
-    shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 loose; varying vec2 vLoose; varying vec3 vPlace, vUp;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvLoose = loose; vPlace = ( modelMatrix * vec4( position, 1.0 ) ).xyz; vUp = normal;");
+    shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nattribute vec2 loose; varying vec2 vLoose; varying vec3 vPlace, vUp;").replace("#include <begin_vertex>", "#include <begin_vertex>\nvLoose = loose; vPlace = position; vUp = normal;");
     shader.fragmentShader = shader.fragmentShader.replace("#include <common>", /* glsl */ `#include <common>
-      uniform sampler2D uGrain, uGrainNormal, uRipple, uRippleNormal; uniform vec2 uTurn; uniform vec3 uSpan; varying vec2 vLoose; varying vec3 vPlace, vUp;
+      uniform sampler2D uGrain, uGrainNormal, uRipple, uRippleNormal; uniform vec2 uTurn; uniform vec3 uSpan, uTone; varying vec2 vLoose; varying vec3 vPlace, vUp;
       vec3 landNormal; float landRough;
       float landHash( vec2 p ) { p = fract( p * vec2( 123.34, 456.21 ) ); p += dot( p, p + 45.32 ); return fract( p.x * p.y ); }
       float landNoise( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( landHash( i ), landHash( i + vec2( 1.0, 0.0 ) ), f.x ), mix( landHash( i + vec2( 0.0, 1.0 ) ), landHash( i + 1.0 ), f.x ), f.y ); }
@@ -102,7 +108,7 @@ export function soil(style: Style, book: FinishBook | undefined, wind: number): 
       vec4 landTwice( sampler2D t, vec2 uv, float k ) { return mix( texture2D( t, uv ), texture2D( t, mat2( 0.8, 0.6, -0.6, 0.8 ) * uv * 0.83 + 0.37 ), k ); }`)
       .replace("#include <map_fragment>", /* glsl */ `{
         vec2 p = vPlace.xz, turned = vec2( dot( p, uTurn ), dot( p, vec2( -uTurn.y, uTurn.x ) ) );
-        float broad = landNoise( p * 0.09 ) * 0.6 + landNoise( p * 0.31 + 5.0 ) * 0.4, k = smoothstep( 0.35, 0.65, landNoise( p * 0.23 + 9.0 ) ), away = length( cameraPosition - vPlace );
+        float broad = landNoise( p * 0.09 ) * 0.6 + landNoise( p * 0.31 + 5.0 ) * 0.4, k = smoothstep( 0.35, 0.65, landNoise( p * 0.23 + 9.0 ) ), away = length( vViewPosition );
         vec4 hardTone = landTwice( map, p / uSpan.x, k ), looseTone = landTwice( uGrain, p / uSpan.y, k );
         vec3 hardDent = landTwice( normalMap, p / uSpan.x, k ).xyz * 2.0 - 1.0, looseDent = landTwice( uGrainNormal, p / uSpan.y, k ).xyz * 2.0 - 1.0;
         // Ripples stand across the wind where the grain is deep and lies open.
@@ -111,6 +117,7 @@ export function soil(style: Style, book: FinishBook | undefined, wind: number): 
         looseTone.rgb = mix( looseTone.rgb, looseTone.rgb * ( 0.72 + 0.5 * dot( texture2D( uRipple, turned / 1.9 ).rgb, vec3( 0.6 ) ) ), rip * 0.8 );
         looseDent.xy = mix( looseDent.xy, uTurn * ripDent.x + vec2( -uTurn.y, uTurn.x ) * ripDent.y, rip );
         float rise = dot( hardTone.rgb, vec3( 0.5 ) ), lies = smoothstep( 0.012, 0.075, vLoose.x - 0.045 * rise - 0.03 * ( broad - 0.5 ) );
+        looseTone.rgb *= uTone;
         vec3 tone = mix( hardTone.rgb, looseTone.rgb, lies );
         tone *= 0.80 + 0.36 * broad;
         // Wheels press the grain flat and dark.
