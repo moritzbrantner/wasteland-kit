@@ -20,8 +20,10 @@ export function highrise(yard: Yard, options: { seed?: number; bays?: [number, n
       const cut: P2[] = open && side > 0 ? [o[0], [x + bay - bite(z), z], [x + bay - bite(z + 2) * 1.5, z + bay * 0.4], [x + bay - bite(z + 4), z + bay * 0.7], [x + bay - bite(z + 5), z + bay], o[3]] : open ? [[x + bite(z), z], o[1], o[2], [x + bite(z + 5), z + bay], [x + bite(z + 3) * 1.6, z + bay * 0.5]] : o;
       root.add(yard.mesh(sheet(cut, (a, b) => V(a, y, b), { cell: 3, thick: 0.32, flip: true, tile: 1.6 }), "concrete", "#b5a896"));
       if (open && rnd() > 0.3) for (let q = 0; q < 3; q++) { const b = z + rnd() * bay, a = side > 0 ? x + bay - 0.7 : x + 0.7; root.add(yard.rod(V(a, y - 0.15, b), V(a + side * rnd.range(0.8, 1.9), y - rnd.range(0.3, 1.3), b + rnd.range(-0.3, 0.3)), 0.025, "steel", undefined, 4)); }
-      // A wall is left here and there.
-      if (rnd() > 0.72 && (k === 0 || k === nz - 1)) { const h = rnd.range(0.9, 2.8); root.add(yard.box(bay - 0.6, h, 0.16, "concrete", [x + bay / 2, y - story + h / 2, k === 0 ? z + 0.1 : z + bay - 0.1], "#a08f7c", 0.01)); }
+      // Walls with a window are left here and there, whole blocks of them more often than single ones.
+      const kept = noise(x * 0.09 + f * 0.31, z * 0.09, 6, seed) + 0.25 * rnd();
+      if (kept > 0.52) for (const end of [k === 0 ? -1 : 0, k === nz - 1 ? 1 : 0]) if (end) { const at = z + bay / 2 + end * (bay / 2 - 0.1); root.add(yard.box(bay - 0.5, 1.0, 0.16, "concrete", [x + bay / 2, y - story + 0.6, at], "#a08f7c", 0)); if (kept > 0.6) for (const s of [-1, 1]) root.add(yard.box(1.3, story - 1.3, 0.16, "concrete", [x + bay / 2 + s * (bay / 2 - 0.9), y - (story - 1.3) / 2 - 0.16, at], "#a69683", 0)); }
+      if (kept > 0.5 && !open) for (const end of [i === 0 ? -1 : 0, i === nx - 1 ? 1 : 0]) if (end) root.add(yard.box(0.16, rnd() > 0.4 ? story - 0.3 : 1.2, bay - 0.5, "concrete", [x + bay / 2 + end * (bay / 2 - 0.1), y - story / 2, z + bay / 2], "#a89a88", 0));
     }
   }
   for (let i = 0; i <= nx; i++) for (let k = 0; k <= nz; k++) { const x = i * bay - w / 2, z = k * bay - d / 2, h = Math.max(...[-1, 1].flatMap((a) => [-1, 1].map((b) => top(clamp(x + a * bay / 2, -w / 2 + 1, w / 2 - 1), clamp(z + b * bay / 2, -d / 2 + 1, d / 2 - 1))))), y = Math.floor(h) * story + (rnd() > 0.5 ? rnd.range(0.4, 2) : 0); root.add(yard.box(0.5, y + 2, 0.5, "concrete", [clamp(x, -w / 2 + 0.25, w / 2 - 0.25), y / 2 - 1, clamp(z, -d / 2 + 0.25, d / 2 - 0.25)], "#a99b88", 0.02)); }

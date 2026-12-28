@@ -3,6 +3,8 @@
 import * as THREE from "three";
 import { random } from "@moritzbrantner/asset-kit-core";
 
+// Dust lies low. The haze of every material thins out with height, so that a tower stands clear above it.
+THREE.ShaderChunk.fog_vertex = "#ifdef USE_FOG\n\tvFogDepth = - mvPosition.z * exp( - max( dot( mvPosition.xyz, viewMatrix[ 1 ].xyz ) + cameraPosition.y, 0.0 ) * 0.022 );\n#endif";
 export type Air = { fog: string; sun?: string; power?: number; sky?: number; light?: number };
 /** Goes into the scene. three.js updates it first in each frame, before it reads the lights. */
 export function tint(air: Air): THREE.Object3D {

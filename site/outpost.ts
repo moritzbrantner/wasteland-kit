@@ -13,14 +13,14 @@ import { buildWreck } from "../src/wreck.ts";
 import { belt, dust, smoke, tint } from "./air.ts";
 import { age, bookOf, found, within, yardOf } from "./look.ts";
 
-const FOG = "#a98465", LOOP = 24, WIND = 288, SUN = 17;
+const FOG = "#a4836a", LOOP = 24, WIND = 288, SUN = 17;
 const hard = (x: number, z: number) => 0.55 * Math.exp(-(((x + 7) / 9) ** 2 + ((z + 10) / 7) ** 2)) + 0.35 * Math.exp(-(((x - 11) / 8) ** 2 + ((z + 6) / 8) ** 2)) - 0.012 * Math.max(0, z);
 
 export const outpost: ShowScene = {
-  id: "outpost", title: "The outpost", mood: "dusk", ground: "none", haze: 0.005, duration: LOOP, start: 5, bloom: 0.12, turnSky: 14,
+  id: "outpost", title: "The outpost", mood: "dusk", ground: "none", haze: 0.0055, duration: LOOP, start: 5, bloom: 0.12, turnSky: 14,
   text: "A gate, a tower and a few roofs, built from one heap of scrap. Sand has blown against whatever stood in its way. Open the gate, or let it blow for a year more.",
   controls: [{ key: "gate", label: "Gate", type: "range", min: 0, max: 1, step: 0.02, value: 0.62, live: true }, { key: "age", label: "Age", type: "range", min: 0, max: 1, step: 0.02, value: 0.66, live: true }, { key: "blown", label: "Sand blown in", type: "range", min: 0, max: 2, step: 0.1, value: 1 }, { key: "lamps", label: "Lamps", type: "toggle", value: true, live: true }],
-  camera: { position: [-3.6, 1.95, 15.5], target: [0.9, 2.15, 0], fov: 46 },
+  camera: { position: [-3.6, 1.95, 15.5], target: [0.9, 2.75, 0], fov: 45 },
   build: (stage, values) => settle(stage, number(values, "blown"), { age: number(values, "age"), gate: number(values, "gate"), lamps: flag(values, "lamps") }),
 };
 type Live = { age: number; gate: number; lamps: boolean };

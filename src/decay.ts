@@ -128,7 +128,7 @@ const fragmentColor = /* glsl */ `
     color = mix( color, rusty, rust );
     metal = mix( metal, 0.0, max( rust, max( lift, wash * 0.5 ) ) );
     rough = mix( rough, 0.90, max( rust, wash * 0.6 ) );
-    n += ( rustDent.x * U + rustDent.y * V ) * rust * 0.9;
+    n += ( rustDent.x * U - rustDent.y * V ) * rust * 0.9;
     // The step from paint down to rust.
     float stepX = dFdx( rust ), stepY = dFdy( rust );
 
@@ -142,7 +142,7 @@ const fragmentColor = /* glsl */ `
       color = mix( color, ash, took );
       metal = mix( metal, 0.0, took );
       rough = mix( rough, 0.95, took );
-      n += ( rustDent.x * U + rustDent.y * V ) * took * 0.7;
+      n += ( rustDent.x * U - rustDent.y * V ) * took * 0.7;
     }
 
     // Holes, where thin sheet has rusted from both sides.
@@ -152,7 +152,7 @@ const fragmentColor = /* glsl */ `
     #endif
 
     // Sand, snow, salt or moss. It lies on what is level, clings low down, and grows where it is wet.
-    vec3 grain = texture2D( uGrain, lay / uSpans.y ).rgb * uGrainTone;
+    vec3 grain = texture2D( uGrain, lay / uSpans.y ).rgb; grain = mix( vec3( wasteGrey( grain ) ), grain, 0.8 ) * uGrainTone;
     vec3 grainDent = texture2D( uGrainNormal, lay / uSpans.y ).xyz * 2.0 - 1.0;
     float level = smoothstep( uWind.w - 0.16, uWind.w + 0.14, N.y );
     float shelter = 1.0 - 0.45 * windward;
@@ -178,7 +178,7 @@ const fragmentColor = /* glsl */ `
     color = mix( color, grainColor, over );
     metal = mix( metal, 0.0, over );
     rough = mix( rough, 0.94, over );
-    n = mix( n, ( grainDent.x * U + grainDent.y * V ) * 0.7, over );
+    n = mix( n, ( grainDent.x * U - grainDent.y * V ) * 0.7, over );
     // Rime: every edge grows a white fur, more on the windward side.
     float rime = uClimate.w * uAge.y * smoothstep( 0.35, 0.8, edgeNear * 0.55 + windward * 0.45 + fine * 0.45 - 0.1 );
     color = mix( color, vec3( 0.78, 0.84, 0.90 ), rime * 0.75 );
@@ -222,7 +222,7 @@ export class Look {
       uField: { value: null }, uFieldMin: { value: new THREE.Vector3() }, uFieldSize: { value: new THREE.Vector3(1, 1, 1) }, uCell: { value: 0.05 },
       uRust: { value: rust?.map ?? blank }, uRustNormal: { value: rust?.normalMap ?? blank }, uGrain: { value: grain?.map ?? blank }, uGrainNormal: { value: grain?.normalMap ?? blank },
       uAge: { value: new THREE.Vector4() }, uWind: { value: new THREE.Vector4() }, uStainTone: { value: new THREE.Vector3(...w.stain) },
-      uBring: { value: new THREE.Vector4(g.lies, g.grows, g.low, w.blast) }, uClimate: { value: new THREE.Vector4(w.rust, w.bleach, w.young, w.frost) }, uSpans: { value: new THREE.Vector2(span.rust, span.grain) }, uShow: { value: 0 }, uGrainTone: { value: new THREE.Color(g.tone) },
+      uBring: { value: new THREE.Vector4(g.lies, g.grows, g.low, w.blast) }, uClimate: { value: new THREE.Vector4(w.rust, w.bleach, w.young, w.frost) }, uSpans: { value: new THREE.Vector2(span.rust, span.grain) }, uShow: { value: 0 }, uGrainTone: { value: new THREE.Color(g.tone).multiplyScalar(g.bright) },
     };
     this.weather(options.field ?? calm());
     this.set({});
@@ -257,8 +257,8 @@ export class Look {
     if (role === "glass" || role === "ice" || role === "lamp") { this.skins.set(key, { material: base, uniforms: {}, role }); return base; }
     if (role === "cloth") base.side = THREE.DoubleSide;
     // The photographs show old hand-painted plate. On pressed sheet that much relief looks like leather.
-    if (role === "paint") base.normalScale.setScalar(0.3);
-    if (role === "concrete") base.normalScale.setScalar(0.45);
+    if (role === "paint") base.normalScale.multiplyScalar(0.3);
+    if (role === "concrete") base.normalScale.multiplyScalar(0.45);
     return this.wear(base, responses[role], key, rest, role);
   }
   /** Weather a material from anywhere else. It keeps its own pictures. */

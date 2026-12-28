@@ -14,10 +14,10 @@ import { age, bookOf, within, yardOf } from "./look.ts";
 import { flood } from "./water.ts";
 
 export type Surround = { object: THREE.Group; ground: Land; sample(t: number): void; dispose(): void };
-type Options = Omit<LandOptions, "size" | "objects"> & { size?: [number, number]; /** What the scene is about, already in place. */ stands: THREE.Object3D[]; /** Level of the water where there is any. Without one the yard is an island. */ level?: number; seconds: number; haze: number; near?: boolean; speed?: number; dustiness?: number };
+type Options = Omit<LandOptions, "size" | "objects"> & { size?: [number, number]; /** What the scene is about, already in place. */ stands: THREE.Object3D[]; /** Level of the water where there is any. Without one the yard is an island. */ level?: number; seconds: number; haze: number; near?: boolean; speed?: number; dustiness?: number; /** The sun of the mood times this. */ power?: number };
 
 export async function surround(stage: Stage, s: Style, options: Options): Promise<Surround> {
-  const { stands, level, seconds, haze, near = true, speed = 4.5, dustiness = 0.2, ...rest } = options, wet = s.weather.water > 0, frost = s.weather.frost > 0, deep = level ?? -0.06, own = options.hard ?? (() => 0), root = new THREE.Group(), yard = yardOf(s), others: THREE.Object3D[] = [], looks: { dispose(): void }[] = [];
+  const { stands, level, seconds, haze, near = true, speed = 4.5, dustiness = 0.2, power = 1, ...rest } = options, wet = s.weather.water > 0, frost = s.weather.frost > 0, deep = level ?? -0.06, own = options.hard ?? (() => 0), root = new THREE.Group(), yard = yardOf(s), others: THREE.Object3D[] = [], looks: { dispose(): void }[] = [];
   const hard = (x: number, z: number) => own(x, z) - (wet && level === undefined ? 0.42 * step(4.6, 9, Math.hypot(x, z)) : 0);
   const put = async (o: THREE.Object3D, x: number, z: number, turn: number, down = 0, burnt = 0) => { const g = new THREE.Group(); g.position.set(x, hard(x, z) - down, z); g.rotation.set(0, turn, 0.04 * Math.sin(x)); g.add(o); root.add(g); others.push(g); looks.push((await age(stage, s, o, { age: 0.72, grain: 0.6, burnt, wind: within(options.wind, turn) }, { cell: 0.11 })).look); };
   if (near) await Promise.all([
@@ -30,12 +30,12 @@ export async function surround(stage: Stage, s: Style, options: Options): Promis
   root.add(ground.object);
   const skyline = new THREE.Group(), stand = (o: THREE.Object3D, x: number, z: number, turn: number, down: number) => { o.position.set(x, (wet ? deep - 1 : ground.far(x, z)) - down, z); o.rotation.y = turn; skyline.add(o); };
   const salt = s.id === "saltpan";
-  if (!salt) for (const [i, [x, z, floors, turn]] of [[-62, -78, 9, 0.6], [-104, -62, 12, 0.3], [-34, -118, 14, -0.2], [12, -128, 8, 0.15], [-120, -22, 7, 1.2]].entries()) stand(highrise(yard, { seed: i * 3 + 4, floors, bays: [i % 2 ? 4 : 6, 3], ruin: 0.4 + 0.1 * (i % 4) }), x, z, turn, 2);
-  for (const [i, [x, z, down]] of [[-30, -44, 0], [-66, -34, 0.7], [18, -62, 0]].entries()) stand(pylon(yard, { seed: i + 1, height: 24, down }), x, z, 0.75, 0.5);
+  if (!salt) for (const [i, [x, z, floors, turn]] of [[-58, -92, 8, 0.75], [-150, -96, 15, 0.3], [-26, -178, 17, -0.35], [-92, -128, 10, 0.1], [30, -132, 6, 0.2], [-138, -18, 8, 1.2]].entries()) stand(highrise(yard, { seed: i * 3 + 4, floors, bays: [i % 2 ? 4 : 6, 3], ruin: 0.4 + 0.1 * (i % 4) }), x, z, turn, 2);
+  for (const [i, [x, z, down]] of [[-40, -48, 0], [-74, -26, 0.7], [22, -70, 0]].entries()) stand(pylon(yard, { seed: i + 1, height: 24, down }), x, z, 0.75, 0.5);
   skyline.add(poles(yard, [[-44, 8], [-31, -5.5], [-19, -17], [-5, -27], [10, -35], [26, -41]], { seed: 2, ground: wet ? () => deep - 0.4 : ground.far }));
   looks.push((await age(stage, s, skyline, { age: 0.6, grain: 0.5 }, { cell: 1.2, edges: false, holes: false })).look);
   skyline.traverse((o) => { o.userData.guide = true; });
-  root.add(skyline, tint({ fog: s.air.color }), belt(s.air.color, { high: 0.26 }));
+  root.add(skyline, tint({ fog: s.air.color, power }), belt(s.air.color, { high: 0.26 }));
   const water = wet ? flood(700, deep, s.air.color, haze) : undefined, blow = wet ? undefined : dust({ wind: options.wind, speed, area: near ? [40, 38] : [16, 16], centre: near ? [-3, -4] : [0, 0], color: frost ? "#eef3fa" : salt ? "#f4f0e6" : "#dcb48c", ground: ground.height, seconds, strength: dustiness, grains: frost ? 1500 : 500 });
   if (water) root.add(water.object); if (blow) root.add(blow.object);
   return { object: root, ground, sample: (t) => { water?.sample(t); blow?.sample(t); }, dispose: () => { for (const l of looks) l.dispose(); (water?.object as unknown as { dispose?: () => void } | undefined)?.dispose?.(); } };

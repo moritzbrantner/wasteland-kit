@@ -125,3 +125,14 @@ describe("sail wagon", () => {
     }
   });
 });
+
+test("every point of every machine is a number, and the sail is as large as the sums say", () => {
+  const area = (o: THREE.Object3D) => { let sum = 0; const a = V(), b = V(), c = V(); o.updateMatrixWorld(true); o.traverse((q) => { const m = q as THREE.Mesh; if (!m.isMesh) return; const g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry, p = g.attributes.position; for (let i = 0; i < p.count; i += 3) sum += b.fromBufferAttribute(p, i + 1).sub(a.fromBufferAttribute(p, i)).cross(c.fromBufferAttribute(p, i + 2).sub(a)).length() / 2; }); return sum; };
+  for (const m of [pump(yard), turbine(yard, { kind: "blades" }), turbine(yard, { kind: "drums" }), still(yard), wagon(yard)]) {
+    expect(Number.isFinite(area(m.object))).toBe(true);
+    // A mesh carries the name of its role. A node with the same name would be taken for it.
+    for (const name of m.moving) { let n = 0; m.object.traverse((o) => { if (o.name === name) n++; }); expect([name, n]).toEqual([name, 1]); }
+  }
+  const w = wagon(yard), cloth = w.object.getObjectByName("sailcloth")!;
+  expect(area(cloth)).toBeGreaterThan((w.data as { sail: number }).sail * 0.85);
+});

@@ -11,14 +11,14 @@ const views: Record<string, { position: [number, number, number]; target: [numbe
   pump: { position: [4.6, 2.3, 6.4], target: [-0.35, 1.7, 0], fov: 38 }, blades: { position: [5.6, 4.4, 7.4], target: [-0.2, 4.6, 0], fov: 46 }, drums: { position: [3.4, 3.4, 5], target: [0, 3.1, 0], fov: 42 }, still: { position: [2.4, 1.75, 2.9], target: [0.95, 1.02, 0], fov: 40 },
 };
 export const machines: ShowScene = {
-  id: "machines", title: "Made to work", group: "See it work", mood: "day", ground: "none", haze: 0.008, duration: 24, start: 1.3, turnSky: 30,
+  id: "machines", title: "Made to work", group: "See it work", mood: "day", ground: "none", haze: 0.0055, duration: 24, start: 1.3, turnSky: 30,
   text: "An oil pump whose rod goes straight because the head is an arc, rotors that keep their ratio to the wind, and a still that turns heat into litres. Turn the wind up, or the fire.",
   controls: [{ key: "machine", label: "Machine", type: "choice", value: "pump", options: [["pump", "Oil pump"], ["blades", "Wind turbine"], ["drums", "Drum rotor"], ["still", "Water still"]].map(([value, label]) => ({ value, label })) }, styleChoice,
     { key: "wind", label: "Wind, m/s", type: "range", min: 0, max: 20, step: 0.5, value: 7, live: true }, { key: "toward", label: "Wind blows towards", type: "range", min: 0, max: 360, step: 5, value: WIND, live: true }, { key: "heat", label: "Fire, watts", type: "range", min: 500, max: 8000, step: 100, value: 3500, live: true }, { key: "age", label: "Age", type: "range", min: 0, max: 1, step: 0.02, value: 0.5, live: true }, { key: "seed", label: "Seed", type: "seed", value: 1 }],
   camera: views.pump,
   async build(stage, values) {
     const s = style(text(values, "style")), kind = text(values, "machine"), seed = number(values, "seed"), yard = yardOf(s), root = new THREE.Group(), turbine_ = kind === "blades" || kind === "drums" ? turbine(yard, { seed, kind: kind as "blades", ...(kind === "blades" ? { height: 5.2 } : {}) }) : undefined, boil = kind === "still" ? still(yard, { seed, heat: number(values, "heat") }) : undefined, m = turbine_ ?? boil ?? pump(yard, { seed, pace: 7.5 });
-    const { look } = await age(stage, s, m.object, { age: number(values, "age"), grain: 0.4, wind: WIND }, { cell: kind === "still" ? 0.03 : 0.055, moving: m.moving }), around = await surround(stage, s, { wind: WIND, time: 0.6, stands: [m.object], seconds: 24, haze: 0.008 });
+    const { look } = await age(stage, s, m.object, { age: number(values, "age"), grain: 0.4, wind: WIND }, { cell: kind === "still" ? 0.03 : 0.055, moving: m.moving }), around = await surround(stage, s, { wind: WIND, time: 0.6, stands: [m.object], seconds: 24, haze: 0.0055 });
     root.add(m.object, around.object);
     const fumes = boil ? smoke(new THREE.Vector3(0, 2.1, -0.46), WIND, { seconds: 24, size: 0.45, strength: 0.4 }) : undefined; if (fumes) root.add(fumes.object);
     let now = values;

@@ -258,7 +258,7 @@ export function wagon(yard: Yard, plan: WagonPlan = {}): Machine & { ride(course
   const mx = rear + 1.45, high = 4.9, foot = y + 0.05, m = V(mx, foot, 0), head = V(mx - 0.14, high, 0); body.add(yard.rod(m, head, 0.036, "zinc", undefined, 12, 0.026), yard.turned([[0, 0], [0.075, 0], [0.06, 0.16], [0.036, 0.18], [0, 0.18]], "iron", undefined, 14).translateX(mx).translateY(foot - 0.03));
   for (const [x, z] of [[front - 0.02, 0], [rear, -wide + 0.12], [rear, wide - 0.12]]) body.add(yard.rod(V(x, x > mx ? y + 0.3 : WHEEL + 0.05, z), V(mx - 0.13, high - 0.25, 0), 0.0045, "steel", undefined, 5));
   const swing = node("sail", body, mx, foot + 0.5, 0), long = 2.35, tall = high - foot - 0.75; swing.add(yard.rod(V(0, 0, 0), V(-long - 0.1, 0.06, 0), 0.026, "timber", undefined, 9));
-  const cloth = node("cloth", swing), rake = 0.14 / (high - foot), at = (u: number, v: number) => { const t = v / tall, w = long * (1 - t) ** 0.88 * (1 + 0.12 * Math.sin(Math.PI * t)), x = u / long * w; return V(-0.045 - rake * v - x, 0.1 + v, 0.34 * Math.sin(Math.PI * Math.min(1, (u / long) ** 0.75)) * (1 - 0.3 * t) * Math.sin(Math.PI * (0.18 + 0.72 * (1 - t)))); };
+  const cloth = node("sailcloth", swing), rake = 0.14 / (high - foot), at = (along: number, v: number) => { const u = clamp(along, 0, long), t = clamp(v / tall), w = long * (1 - t) ** 0.88 * (1 + 0.12 * Math.sin(Math.PI * t)), x = u / long * w; return V(-0.045 - rake * v - x, 0.1 + v, 0.34 * Math.sin(Math.PI * Math.min(1, (u / long) ** 0.75)) * (1 - 0.3 * t) * Math.sin(Math.PI * (0.18 + 0.72 * (1 - t)))); };
   const patch = (u0: number, v0: number, u1: number, v1: number, tint_: Tint, off = 0) => cloth.add(yard.mesh(sheet(rect(u0, v0, u1, v1), (u, v) => at(u, v).add(V(0, 0, off)), { cell: 0.16, thick: 0.002, front: true, tile: span.cloth }), "cloth", tint_));
   for (let i = 0; i < 5; i++) patch(0, tall * i / 5, long, tall * (i + 1) / 5 - (i === 4 ? 0.08 : 0), style.cloths[i % style.cloths.length]);
   for (let i = 0; i < 4; i++) { const u = rnd.range(0.3, long - 0.7), v = rnd.range(0.2, tall * 0.6), w = rnd.range(0.25, 0.5); patch(u, v, u + w, v + w * 0.8, rnd.pick(style.cloths), 0.006); patch(u, v, u + w, v + w * 0.8, rnd.pick(style.cloths), -0.006); }
@@ -293,7 +293,7 @@ export function wagon(yard: Yard, plan: WagonPlan = {}): Machine & { ride(course
   };
   const pace = 5, sample = (time: number) => { pose(time * pace, 0, 1.3); wheels.forEach((w) => { w.rotation.z = -time * pace / WHEEL; }); };
   sample(0);
-  return { object: root, moving: ["steering", "wheel-front", "wheel-left", "wheel-right", "sail", "cloth"], sample, ride, period: TAU * WHEEL / pace, data: { wheel: WHEEL, base, track: wide * 2, sail: SAIL, mass: MASS, metresASecond: pace } };
+  return { object: root, moving: ["steering", "wheel-front", "wheel-left", "wheel-right", "sail", "sailcloth"], sample, ride, period: TAU * WHEEL / pace, data: { wheel: WHEEL, base, track: wide * 2, sail: SAIL, mass: MASS, metresASecond: pace } };
 }
 /** Tracks of a machine, for the file. One period, sampled. */
 export function record(machine: Machine, name: string, seconds = machine.period, rate = 30): THREE.AnimationClip {

@@ -94,7 +94,7 @@ export function soil(style: Style, book: FinishBook | undefined, wind: number): 
   material.name = `${style.id} land`;
   if (!bed || !grain || !ripples) return material;
   material.map = bed.map; material.normalMap = bed.normalMap;
-  const a = wind * Math.PI / 180, uniforms = { uGrain: { value: grain.map }, uGrainNormal: { value: grain.normalMap }, uRipple: { value: ripples.map }, uRippleNormal: { value: ripples.normalMap }, uTurn: { value: new THREE.Vector2(Math.cos(a), Math.sin(a)) }, uTone: { value: new THREE.Color(style.grain.tone) }, uSpan: { value: new THREE.Vector3(span.bed, span.ground, style.id === "dustbowl" || style.id === "saltpan" ? 1 : 0) } };
+  const a = wind * Math.PI / 180, uniforms = { uGrain: { value: grain.map }, uGrainNormal: { value: grain.normalMap }, uRipple: { value: ripples.map }, uRippleNormal: { value: ripples.normalMap }, uTurn: { value: new THREE.Vector2(Math.cos(a), Math.sin(a)) }, uTone: { value: new THREE.Color(style.grain.tone).multiplyScalar(style.grain.bright) }, uSpan: { value: new THREE.Vector3(span.bed, span.ground, style.id === "dustbowl" || style.id === "saltpan" ? 1 : 0) } };
   material.customProgramCacheKey = () => "waste land";
   material.onBeforeCompile = (shader) => {
     Object.assign(shader.uniforms, uniforms);
@@ -105,26 +105,28 @@ export function soil(style: Style, book: FinishBook | undefined, wind: number): 
       float landHash( vec2 p ) { p = fract( p * vec2( 123.34, 456.21 ) ); p += dot( p, p + 45.32 ); return fract( p.x * p.y ); }
       float landNoise( vec2 p ) { vec2 i = floor( p ), f = fract( p ); f = f * f * ( 3.0 - 2.0 * f ); return mix( mix( landHash( i ), landHash( i + vec2( 1.0, 0.0 ) ), f.x ), mix( landHash( i + vec2( 0.0, 1.0 ) ), landHash( i + 1.0 ), f.x ), f.y ); }
       // Two layings of one photograph, turned and shifted, so that its repeat cannot be seen.
-      vec4 landTwice( sampler2D t, vec2 uv, float k ) { return mix( texture2D( t, uv ), texture2D( t, mat2( 0.8, 0.6, -0.6, 0.8 ) * uv * 0.83 + 0.37 ), k ); }`)
+      vec4 landTwice( sampler2D t, vec2 uv, float k ) { return mix( texture2D( t, uv ), texture2D( t, mat2( 0.8, 0.6, -0.6, 0.8 ) * uv * 0.83 + 0.37 ), k ); }
+      // Tilt along the ground. Green points up in the photograph, against its second coordinate.
+      vec2 landDent( sampler2D t, vec2 uv, float k ) { mat2 turn = mat2( 0.8, 0.6, -0.6, 0.8 ); vec2 a = texture2D( t, uv ).xy * 2.0 - 1.0, b = texture2D( t, turn * uv * 0.83 + 0.37 ).xy * 2.0 - 1.0; a.y = - a.y; b.y = - b.y; return mix( a, b * turn, k ); }`)
       .replace("#include <map_fragment>", /* glsl */ `{
         vec2 p = vPlace.xz, turned = vec2( dot( p, uTurn ), dot( p, vec2( -uTurn.y, uTurn.x ) ) );
         float broad = landNoise( p * 0.09 ) * 0.6 + landNoise( p * 0.31 + 5.0 ) * 0.4, k = smoothstep( 0.35, 0.65, landNoise( p * 0.23 + 9.0 ) ), away = length( vViewPosition );
         vec4 hardTone = landTwice( map, p / uSpan.x, k ), looseTone = landTwice( uGrain, p / uSpan.y, k );
-        vec3 hardDent = landTwice( normalMap, p / uSpan.x, k ).xyz * 2.0 - 1.0, looseDent = landTwice( uGrainNormal, p / uSpan.y, k ).xyz * 2.0 - 1.0;
+        vec2 hardDent = landDent( normalMap, p / uSpan.x, k ), looseDent = landDent( uGrainNormal, p / uSpan.y, k );
         // Ripples stand across the wind where the grain is deep and lies open.
         float rip = uSpan.z * smoothstep( 0.10, 0.22, vLoose.x ) * smoothstep( 0.35, 0.6, broad ) * smoothstep( 0.75, 0.93, vUp.y ) * ( 1.0 - vLoose.y );
         vec3 ripDent = texture2D( uRippleNormal, turned / 1.9 ).xyz * 2.0 - 1.0;
         looseTone.rgb = mix( looseTone.rgb, looseTone.rgb * ( 0.72 + 0.5 * dot( texture2D( uRipple, turned / 1.9 ).rgb, vec3( 0.6 ) ) ), rip * 0.8 );
-        looseDent.xy = mix( looseDent.xy, uTurn * ripDent.x + vec2( -uTurn.y, uTurn.x ) * ripDent.y, rip );
+        looseDent = mix( looseDent, uTurn * ripDent.x + vec2( uTurn.y, -uTurn.x ) * ripDent.y, rip );
         float rise = dot( hardTone.rgb, vec3( 0.5 ) ), lies = smoothstep( 0.012, 0.075, vLoose.x - 0.045 * rise - 0.03 * ( broad - 0.5 ) );
-        looseTone.rgb *= uTone;
+        looseTone.rgb = mix( vec3( dot( looseTone.rgb, vec3( 0.3, 0.55, 0.15 ) ) ), looseTone.rgb, 0.8 ) * uTone;
         vec3 tone = mix( hardTone.rgb, looseTone.rgb, lies );
         tone *= 0.80 + 0.36 * broad;
         // Wheels press the grain flat and dark.
         tone = mix( tone, tone * 0.70, vLoose.y * 0.75 );
         diffuseColor.rgb *= tone;
         float calmer = 1.0 / ( 1.0 + away * away * 0.0006 );
-        landNormal = vec3( mix( hardDent.xy, looseDent.xy * mix( 0.6, 1.25, rip ), lies ) * ( 1.0 - 0.6 * vLoose.y ) * calmer, 0.0 );
+        landNormal = vec3( mix( hardDent, looseDent * mix( 0.6, 1.25, rip ), lies ) * ( 1.0 - 0.6 * vLoose.y ) * calmer, 0.0 );
         landRough = mix( 0.86, 0.96, lies );
       }`)
       .replace("#include <normal_fragment_maps>", "normal = normalize( normal + ( viewMatrix * vec4( landNormal.x, 0.0, landNormal.y, 0.0 ) ).xyz * faceDirection * 0.9 );")

@@ -56,6 +56,14 @@ describe("edges", () => {
       expect(far).toBeCloseTo(1 - Math.max(...flat.map(Math.abs)), 5);
     }
   });
+  test("the number is the same on both sides of a seam between triangles, so that rust ends in a line and not in teeth", () => {
+    // A plate cut into many triangles. Every second one touches the rim with one corner only.
+    const g = withEdges(new THREE.PlaneGeometry(2, 1, 20, 10)), { edge, position } = g.attributes, near = (i: number, k: number, u: number) => Math.min(...[0, 1, 2].map((s) => edge.getComponent(i, s) * (1 - u) + edge.getComponent(k, s) * u));
+    for (let t = 0; t < position.count; t += 3) for (let c = 0; c < 3; c++) {
+      const i = t + c, k = t + (c + 1) % 3, y = 0.5 - (position.getY(i) + position.getY(k)) / 2, x = 1 - Math.abs((position.getX(i) + position.getX(k)) / 2);
+      if (y < 0.099 && x > 0.3) expect(near(i, k, 0.5)).toBeCloseTo(y, 5);
+    }
+  });
   test("a smooth ball has none", () => {
     const { edge } = withEdges(new THREE.SphereGeometry(1, 32, 24)).attributes;
     expect(Math.min(...[0, 300, 600].map((i) => Math.max(edge.getX(i), edge.getY(i), edge.getZ(i))))).toBeGreaterThan(1);

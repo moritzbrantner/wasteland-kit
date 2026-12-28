@@ -4,7 +4,7 @@ import { Reflector } from "three/addons/objects/Reflector.js";
 
 const shader = {
   name: "flood",
-  uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, time: { value: 0 }, deep: { value: new THREE.Color("#1c2a20") }, fog: { value: new THREE.Color("#9fb0ab") }, haze: { value: 0.012 } },
+  uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null }, time: { value: 0 }, deep: { value: new THREE.Color("#1a221c") }, fog: { value: new THREE.Color("#9fb0ab") }, haze: { value: 0.012 } },
   vertexShader: /* glsl */ `
     uniform mat4 textureMatrix; varying vec4 mirror; varying vec3 at;
     void main() { mirror = textureMatrix * vec4(position, 1.); at = (modelMatrix * vec4(position, 1.)).xyz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
@@ -23,13 +23,15 @@ const shader = {
       float edge = pow(1. - max(dot(normal, eye), 0.), 3.);
       vec3 water = mix(deep, seen * color, clamp(.18 + .8 * edge, 0., 1.));
       // Duckweed and a skin of oil in quiet corners.
-      float weed = smoothstep(.60, .68, cloud(at.xz * .55 + 3.) * .6 + cloud(at.xz * 2.3) * .28 + cloud(at.xz * 11.) * .12);
-      water = mix(water, vec3(.115, .15, .035) * (.6 + .8 * cloud(at.xz * 23.)), weed * .85);
+      vec2 q = at.xz + .35 * vec2(cloud(at.xz * 2.1), cloud(at.xz * 2.1 + 7.)), speck = at.xz * 38.;
+      float weed = smoothstep(.60, .70, cloud(q * .33 + 3.) * .55 + cloud(q * 1.4) * .25 + cloud(q * 5.7) * .2), leaf = cloud(speck) * .6 + cloud(speck * 2.3 + 4.) * .4;
+      weed *= mix(smoothstep(.30, .5, leaf + weed * .35), .8, clamp(far * .06, 0., 1.));
+      water = mix(water, vec3(.060, .072, .026) * (.55 + .9 * leaf), weed * .9);
       gl_FragColor = vec4(mix(water, fog, 1. - exp(-haze * haze * far * far)), 1.);
     }`,
 };
 export function flood(size: number, level: number, fog: string, haze: number) {
-  const water = new Reflector(new THREE.PlaneGeometry(size, size), { textureWidth: 1024, textureHeight: 1024, clipBias: 0.002, shader, color: 0xdfe8e0 });
+  const water = new Reflector(new THREE.PlaneGeometry(size, size), { textureWidth: 1024, textureHeight: 1024, clipBias: 0.002, shader, color: 0xc2c6bf });
   water.rotation.x = -Math.PI / 2; water.position.y = level; water.name = "water"; water.userData.guide = true;
   const { uniforms } = water.material as THREE.ShaderMaterial; uniforms.fog.value = new THREE.Color(fog); uniforms.haze.value = haze;
   return { object: water, sample(time: number) { uniforms.time.value = time; } };
